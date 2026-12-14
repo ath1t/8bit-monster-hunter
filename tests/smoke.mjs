@@ -10,6 +10,9 @@ import {
   tailAttackFactor, PART_BONUS_MATERIALS, isCapturable, isLimping, limpSpeedFactor,
   captureBonus, MEALS, mealBuff, SHARPNESS, sharpnessTier, sharpnessMultiplier,
   depleteSharpness, flashStunDuration, COMPANION, shouldCompanionHeal,
+  enragePhase, zoneSlowFactor, zoneTickDamage,
+  HAIR_STYLES, HAIR_COLORS, ARMOR_COLORS, SCARF_COLORS, MISO_FURS, DEFAULT_LOOK,
+  mergeLook, lookOption, nextLookOption,
 } from '../game-logic.js';
 
 let passed = 0;
@@ -18,15 +21,17 @@ function test(name, fn) {
   catch (e) { console.error(`FAIL - ${name}: ${e.message}`); process.exitCode = 1; }
 }
 
-test('four hunts in order, HP rising', () => {
-  assert.deepEqual(MONSTERS.map(m => m.name), ['Bristleback', 'Venomloom', 'Cindermaw', 'Stormcoil']);
-  for (let i = 1; i < 4; i++) assert.ok(MONSTERS[i].hp > MONSTERS[i - 1].hp);
+test('eight hunts in order, HP rising, distinct biomes', () => {
+  assert.deepEqual(MONSTERS.map(m => m.name),
+    ['Bristleback', 'Venomloom', 'Cindermaw', 'Stormcoil', 'Frosthorn', 'Mirejaw', 'Duneveil', 'Ashlord']);
+  for (let i = 1; i < MONSTERS.length; i++) assert.ok(MONSTERS[i].hp > MONSTERS[i - 1].hp);
+  assert.equal(new Set(MONSTERS.map(m => m.biome)).size, 8);
 });
-test('4-hunt progression and victory', () => {
-  assert.equal(nextHunt(0), 1); assert.equal(nextHunt(2), 3);
-  assert.equal(nextHunt(3), null); // clearing Stormcoil = campaign victory
-  assert.equal(isCampaignComplete(3), false);
-  assert.equal(isCampaignComplete(4), true);
+test('8-hunt progression and victory', () => {
+  assert.equal(nextHunt(0), 1); assert.equal(nextHunt(3), 4); assert.equal(nextHunt(6), 7);
+  assert.equal(nextHunt(7), null); // clearing Ashlord = campaign victory
+  assert.equal(isCampaignComplete(7), false);
+  assert.equal(isCampaignComplete(8), true);
 });
 test('clamp bounds', () => { assert.equal(clamp(5, 0, 3), 3); assert.equal(clamp(-1, 0, 3), 0); assert.equal(clamp(2, 0, 3), 2); });
 test('blade damage scales with tier and heavy', () => {
@@ -135,7 +140,7 @@ test('save merge: defaults, clamped tiers/hunt, weapon choice kept', () => {
   const s = mergeSave({ bestScore: 500, bowTier: 99, unlockedHunt: 99, weaponType: 'bow', junk: 1 });
   assert.equal(s.bestScore, 500);
   assert.equal(s.bowTier, BOWS.length - 1);
-  assert.equal(s.unlockedHunt, 3);
+  assert.equal(s.unlockedHunt, 7);
   assert.equal(s.weaponType, 'bow');
   assert.equal(s.materials, 0); assert.equal('junk' in s, false);
   assert.equal(mergeSave({ weaponType: 'laser' }).weaponType, 'blade');
@@ -237,6 +242,82 @@ test('save merge: element choice kept, invalid element falls back', () => {
   assert.equal(s.elementTier, ELEMENTS.length - 1);
   assert.equal(mergeSave({ elementType: 'plasma' }).elementType, 'fire');
   assert.equal(mergeSave({}).elementTier, 0); // old saves migrate cleanly
+});
+
+// ---------- v0.5: more levels, character details ----------
+test('new monsters: weaknesses and loot as designed', () => {
+  const byId = Object.fromEntries(MONSTERS.map(m => [m.id, m]));
+  assert.equal(byId.frosthorn.weakness, 'fire');
+  assert.equal(byId.mirejaw.weakness, 'thunder');
+  assert.equal(byId.duneveil.weakness, 'ice');
+  assert.equal(byId.ashlord.weakness, 'ice');
+  for (const id of ['frosthorn', 'mirejaw', 'duneveil', 'ashlord']) {
+    assert.ok(byId[id].enrages);
+    assert.ok(lootFor(id).materials >= 10);
+    assert.ok(lootFor(id).parts.length >= 3);
+  }
+  assert.ok(lootFor('ashlord').materials > lootFor('stormcoil').materials);
+});
+test('late-game gear tiers extend scaling', () => {
+  assert.ok(BLADES.length >= 8 && BOWS.length >= 8 && ARMORS.length >= 8 && ELEMENTS.length >= 8);
+  assert.ok(calcDamage('blade', BLADES.length - 1, false) > calcDamage('blade', 4, false));
+  assert.ok(monsterDamage(40, ARMORS.length - 1) < monsterDamage(40, 4));
+  assert.ok(elementalBonus('ice', ELEMENTS.length - 1, 'ice') > elementalBonus('ice', 4, 'ice'));
+  assert.equal(upgradeCost('blade', BLADES.length - 1), null);
+});
+test('Ashlord two-phase enrage thresholds', () => {
+  const max = MONSTERS[7].hp;
+  assert.equal(enragePhase(max, max, true), 0);
+  assert.equal(enragePhase(max * 0.66, max, true), 0);
+  assert.equal(enragePhase(max * 0.65, max, true), 1);
+  assert.equal(enragePhase(max * 0.36, max, true), 1);
+  assert.equal(enragePhase(max * 0.35, max, true), 2);
+  assert.equal(enragePhase(0, max, true), 0);
+  assert.equal(enragePhase(max * 0.4, max, false), 1);
+  assert.equal(enragePhase(max * 0.5, max, false), 0);
+});
+test('capture and part breaks work on new monsters', () => {
+  for (const i of [4, 5, 6, 7]) {
+    const m = MONSTERS[i];
+    assert.equal(isCapturable(m.hp * 0.15, m.hp), true);
+    assert.equal(isCapturable(m.hp * 0.16, m.hp), false);
+    assert.ok(partMaxHp(m.hp, 'head') > partMaxHp(m.hp, 'tail'));
+    assert.equal(damagePart(partMaxHp(m.hp, 'tail'), partMaxHp(m.hp, 'tail')).justBroken, true);
+    assert.ok(captureBonus(i).score > captureBonus(3).score);
+    assert.ok(scoreFor(i, 120, 80) > scoreFor(3, 120, 80));
+  }
+});
+test('hazard zones: murk/web/ice slow, lava/venom/ice damage', () => {
+  assert.ok(zoneSlowFactor('murk') < 1 && zoneSlowFactor('web') < zoneSlowFactor('murk'));
+  assert.ok(zoneSlowFactor('ice') < 1);
+  assert.equal(zoneSlowFactor('lava'), 1);
+  assert.ok(zoneTickDamage('lava') > zoneTickDamage('venom'));
+  assert.ok(zoneTickDamage('ice') > 0);
+  assert.equal(zoneTickDamage('murk'), 0);
+});
+test('customization options exist and cycle', () => {
+  assert.equal(HAIR_STYLES.length, 3);
+  for (const list of [HAIR_COLORS, ARMOR_COLORS, SCARF_COLORS, MISO_FURS]) assert.ok(list.length >= 4);
+  assert.equal(nextLookOption('hairStyle', 'spiky'), 'long');
+  assert.equal(nextLookOption('hairStyle', 'mohawk'), 'spiky');
+  assert.equal(lookOption('hairColor', 'teal').color, '#1f7a7a');
+  assert.ok(lookOption('misoFur', 'ginger').color2);
+});
+test('customization + stats save migration (old saves keep progress)', () => {
+  const old = mergeSave({ bestScore: 900, unlockedHunt: 3, huntsCleared: 4, bladeTier: 4, materials: 12 });
+  assert.equal(old.bestScore, 900); assert.equal(old.unlockedHunt, 3);
+  assert.equal(old.huntsCleared, 4); assert.equal(old.bladeTier, 4);
+  assert.deepEqual(old.look, DEFAULT_LOOK);
+  assert.equal(old.captures, 0); assert.equal(old.partBreaks, 0);
+  const s = mergeSave({ captures: 5, partBreaks: 9,
+    look: { hairStyle: 'long', hairColor: 'crimson', armorColor: 'azure', scarfColor: 'teal', misoFur: 'grey', misoScarf: 'gold' } });
+  assert.equal(s.captures, 5); assert.equal(s.partBreaks, 9);
+  assert.equal(s.look.hairStyle, 'long'); assert.equal(s.look.misoFur, 'grey');
+  const bad = mergeSave({ look: { hairStyle: 'afro', hairColor: 42 } });
+  assert.equal(bad.look.hairStyle, DEFAULT_LOOK.hairStyle);
+  assert.equal(bad.look.hairColor, DEFAULT_LOOK.hairColor);
+  assert.deepEqual(mergeLook(null), DEFAULT_LOOK);
+  assert.equal(mergeSave({ captures: -3 }).captures, 0);
 });
 
 console.log(`\n${passed} tests passed${process.exitCode ? ' (with failures above)' : ''}`);
