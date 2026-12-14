@@ -13,6 +13,12 @@ import {
   enragePhase, zoneSlowFactor, zoneTickDamage,
   HAIR_STYLES, HAIR_COLORS, ARMOR_COLORS, SCARF_COLORS, MISO_FURS, DEFAULT_LOOK,
   mergeLook, lookOption, nextLookOption,
+  VILLAGE, FAINT_LIMIT, questInfo, questTimeRemaining, isQuestTimedOut,
+  faintOutcome, faintScorePenalty, questRewardBreakdown,
+  WIREBUG, createWirebugState, spendWirebug, tickWirebug, wirebugNextCooldown,
+  canWirefall, silkbindDamage, DOG, DOG_FURS, mountedSpeed,
+  SPIRIBIRDS, SPIRIBIRD_CAP, spiribirdBuff, collectSpiribird,
+  RIDE, rideGaugeGain, addRideGauge, isRideable, rideSlamDamage,
 } from '../game-logic.js';
 
 let passed = 0;
@@ -318,6 +324,103 @@ test('customization + stats save migration (old saves keep progress)', () => {
   assert.equal(bad.look.hairColor, DEFAULT_LOOK.hairColor);
   assert.deepEqual(mergeLook(null), DEFAULT_LOOK);
   assert.equal(mergeSave({ captures: -3 }).captures, 0);
+});
+
+
+// ---------- v0.6: Rise-style pillars ----------
+test('village hub + quest ranks: Village 1-4, Hub 5-8', () => {
+  assert.ok(VILLAGE.name.length > 3);
+  assert.deepEqual(VILLAGE.areas, ['Quest Board', 'Canteen', 'Smithy', 'Buddy Plaza', 'Hunter Record']);
+  for (let i = 0; i < 4; i++) { assert.equal(questInfo(i).board, 'Village Quest'); assert.equal(questInfo(i).rank, i + 1); }
+  for (let i = 4; i < 8; i++) { assert.equal(questInfo(i).board, 'Hub Quest'); assert.equal(questInfo(i).rank, i - 3); }
+  assert.equal(questInfo(99).huntIndex, 7); // clamped
+  assert.ok(questInfo(7).timeLimitSec >= questInfo(0).timeLimitSec);
+  assert.equal(questTimeRemaining(0, 0), questInfo(0).timeLimitSec);
+  assert.equal(questTimeRemaining(0, 99999), 0);
+  assert.equal(isQuestTimedOut(0, questInfo(0).timeLimitSec), true);
+  assert.equal(isQuestTimedOut(0, 10), false);
+});
+test('3-faint limit: revive twice, third faint fails the quest', () => {
+  assert.equal(FAINT_LIMIT, 3);
+  assert.equal(faintOutcome(1), 'revive');
+  assert.equal(faintOutcome(2), 'revive');
+  assert.equal(faintOutcome(3), 'quest-failed');
+  assert.ok(faintScorePenalty(2) > faintScorePenalty(1));
+  assert.equal(faintScorePenalty(0), 0);
+});
+test('quest reward breakdown sums and penalizes faints', () => {
+  const r = questRewardBreakdown({ huntIndex: 4, seconds: 180, hpRemaining: 70,
+    captured: true, partBreaks: 2, faints: 1, materials: 12 });
+  assert.equal(r.total, r.base + r.capture + r.parts - r.penalty);
+  assert.ok(r.capture > 0 && r.parts === 300 && r.penalty === 250);
+  const clean = questRewardBreakdown({ huntIndex: 4, seconds: 180, hpRemaining: 70 });
+  assert.ok(clean.total > 0 && clean.capture === 0 && clean.penalty === 0);
+});
+test('wirebug: 2 charges, spend, independent cooldowns, refill cap', () => {
+  let w = createWirebugState();
+  assert.equal(w.charges, 2); assert.equal(WIREBUG.maxCharges, 2);
+  w = spendWirebug(w); assert.equal(w.charges, 1);
+  assert.ok(wirebugNextCooldown(w) > 0);
+  const w2 = spendWirebug(w); assert.equal(w2.charges, 0);
+  assert.equal(spendWirebug(w2), null); // empty
+  assert.equal(w.charges, 1); // immutable
+  let t = tickWirebug(w2, WIREBUG.cooldownSec / 2);
+  assert.equal(t.charges, 0);
+  t = tickWirebug(t, WIREBUG.cooldownSec / 2 + 0.01);
+  assert.equal(t.charges, 2); assert.equal(wirebugNextCooldown(t), 0);
+  assert.equal(tickWirebug(t, 60).charges, 2); // capped
+});
+test('wirefall window + silkbind damage beats normal hits', () => {
+  assert.equal(canWirefall(0.2, 1), true);
+  assert.equal(canWirefall(WIREBUG.wirefallWindowSec, 2), true);
+  assert.equal(canWirefall(WIREBUG.wirefallWindowSec + 0.1, 2), false);
+  assert.equal(canWirefall(0.2, 0), false);
+  assert.ok(silkbindDamage('blade', 0) > calcDamage('blade', 0, true));
+  assert.ok(silkbindDamage('bow', 0) > calcDamage('bow', 0, false));
+  assert.ok(silkbindDamage('blade', 4) > silkbindDamage('blade', 0));
+});
+test('dog buddy mount speed + fur options migrate in save', () => {
+  assert.ok(DOG.mountSpeedFactor > 1.4);
+  assert.equal(mountedSpeed(200, false), 200);
+  assert.ok(mountedSpeed(200, true) > 300);
+  assert.ok(DOG_FURS.length >= 4);
+  assert.equal(nextLookOption('dogFur', 'cream'), 'rust');
+  const old = mergeSave({ huntsCleared: 5, look: { hairStyle: 'long' } });
+  assert.equal(old.huntsCleared, 5);
+  assert.equal(old.look.dogFur, 'cream'); // new field defaults
+  assert.equal(old.look.hairStyle, 'long');
+  assert.equal(mergeSave({ look: { dogFur: 'indigo' } }).look.dogFur, 'indigo');
+  assert.equal(mergeSave({ look: { dogFur: 'plaid' } }).look.dogFur, 'cream');
+  assert.equal(mergeSave({ rides: 3, spiribirds: 40, faints: 2 }).rides, 3);
+});
+test('spiribird buffs stack with caps', () => {
+  assert.equal(SPIRIBIRDS.length, 4);
+  assert.deepEqual(spiribirdBuff({}), { maxHpBonus: 0, staminaBonus: 0, attackMul: 1, damageTakenMul: 1 });
+  const b = spiribirdBuff({ hp: 2, stamina: 1, attack: 3, defense: 2 });
+  assert.equal(b.maxHpBonus, 20); assert.equal(b.staminaBonus, 15);
+  assert.ok(Math.abs(b.attackMul - 1.15) < 1e-9);
+  assert.ok(Math.abs(b.damageTakenMul - 0.9) < 1e-9);
+  assert.equal(spiribirdBuff({ hp: 99 }).maxHpBonus, SPIRIBIRD_CAP * 10);
+  let counts = {};
+  counts = collectSpiribird(counts, 'hp'); assert.equal(counts.hp, 1);
+  assert.equal(collectSpiribird(counts, 'nope'), null);
+  for (let i = 0; i < SPIRIBIRD_CAP; i++) counts = collectSpiribird(counts, 'attack') ?? counts;
+  assert.equal(counts.attack, SPIRIBIRD_CAP);
+  assert.equal(collectSpiribird(counts, 'attack'), null); // capped
+});
+test('monster riding: gauge builds from silkbind/parts, slam scales', () => {
+  let g = 0;
+  assert.equal(isRideable(g), false);
+  g = addRideGauge(g, 'silkbind'); assert.ok(g >= 30);
+  g = addRideGauge(g, 'partBreak');
+  g = addRideGauge(g, 'silkbind');
+  assert.ok(g < RIDE.threshold || isRideable(g));
+  g = addRideGauge(g, 'silkbind');
+  assert.equal(g, RIDE.threshold); assert.equal(isRideable(g), true);
+  assert.equal(addRideGauge(999, 'light'), RIDE.threshold); // clamped
+  assert.ok(rideGaugeGain('silkbind') > rideGaugeGain('light'));
+  assert.ok(rideSlamDamage(7) > rideSlamDamage(0));
+  assert.ok(RIDE.durationSec >= 4 && RIDE.lightHit > 0);
 });
 
 console.log(`\n${passed} tests passed${process.exitCode ? ' (with failures above)' : ''}`);
