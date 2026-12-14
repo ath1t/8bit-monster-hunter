@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Hunter 3D — Aokaze Village</title>
+<meta name="version" content="0.7">
 <meta name="description" content="Original realistic-styled 3D arena monster hunter in Aokaze Village. Eight quests, wirebug silkbind, rideable dog and cat buddies, spiribirds, monster riding, part breaks, captures and customization.">
 <style>
   :root{
@@ -175,6 +176,105 @@
     #prompt{bottom:calc(96px + env(safe-area-inset-bottom))} }
   body.immersive footer,body.immersive h1{display:none}
   @media (prefers-reduced-motion:reduce){ .bar>i{transition:none} }
+
+  /* v0.7 Rise-style in-quest menu + HUD (original layout/art) */
+  .bar{position:relative}
+  .bar::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(0,0,0,.5) 22px 24px)}
+  .hud{border-radius:6px 18px 6px 18px;border-left:4px solid var(--vermilion)}
+  #buffRow{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;min-height:20px}
+  .buff{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:800;
+    background:rgba(38,53,92,.85);border:1px solid var(--line);border-radius:99px;padding:2px 8px}
+  .buff i{font-style:normal}
+  #partRow{display:flex;gap:10px;font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--muted)}
+  #partRow .broken{color:var(--accent);text-decoration:line-through}
+  .silk-pips{color:var(--silk);text-shadow:0 0 8px rgba(127,212,255,.8)}
+  #itemSlot{position:fixed;z-index:28;right:calc(14px + env(safe-area-inset-right));
+    bottom:calc(212px + env(safe-area-inset-bottom));width:76px;text-align:center;pointer-events:none;
+    background:linear-gradient(180deg,rgba(30,34,54,.88),rgba(16,20,34,.92));
+    border:2px solid var(--accent);border-radius:12px;padding:6px 4px 5px;
+    box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  #itemSlot .ic{font-size:24px;line-height:1;color:var(--accent)}
+  #itemSlot .nm{font-size:10px;font-weight:800;letter-spacing:.05em;margin-top:2px}
+  #itemSlot .ct{font-size:13px;font-weight:800;color:#fff}
+  #btnMenu{position:fixed;z-index:31;left:calc(14px + env(safe-area-inset-left));
+    bottom:calc(152px + env(safe-area-inset-bottom));min-width:76px;min-height:52px;border-radius:12px;
+    background:linear-gradient(180deg,rgba(200,64,42,.95),rgba(140,40,24,.97));color:#fff7e8;
+    border-color:#ffb59d;font-size:14px;letter-spacing:.14em}
+  body.hud-off .hud,body.hud-off .meta,body.hud-off #minimap,body.hud-off #itemSlot,
+  body.hud-off footer{display:none!important}
+  /* start menu */
+  #pause{justify-content:center;padding-top:calc(14px + env(safe-area-inset-top));
+    padding-bottom:calc(14px + env(safe-area-inset-bottom));
+    background:linear-gradient(90deg,rgba(10,14,28,.82),rgba(10,14,28,.55) 55%,rgba(10,14,28,.25))}
+  .start-menu{display:flex;gap:0;width:min(880px,100%);max-height:100%;text-align:left;
+    background:linear-gradient(160deg,rgba(30,38,66,.96),rgba(16,20,36,.97));
+    border:1px solid var(--line);border-top:4px solid var(--vermilion);border-radius:14px;
+    box-shadow:0 24px 60px rgba(0,0,0,.65);overflow:hidden}
+  .menu-tabs{flex:0 0 196px;display:flex;flex-direction:column;gap:4px;padding:14px 10px;
+    background:linear-gradient(180deg,rgba(20,26,48,.9),rgba(12,16,30,.95));
+    border-right:1px solid var(--line);overflow-y:auto}
+  .menu-tabs h2{font-size:17px;margin:0 4px 10px;letter-spacing:.18em}
+  .menu-tab{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 12px;text-align:left;
+    border-radius:8px;font-size:14.5px;background:transparent;border:1px solid transparent;box-shadow:none}
+  .menu-tab .ic{width:24px;text-align:center;color:var(--accent);font-size:17px}
+  .menu-tab.sel{background:linear-gradient(90deg,rgba(200,64,42,.95),rgba(200,64,42,.35));
+    border-color:#ffb59d;color:#fff7e8}
+  .menu-tab.sel .ic{color:#fff}
+  .menu-foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:12px}
+  .menu-foot button{min-height:50px}
+  .menu-body{flex:1;min-width:0;padding:16px 18px;overflow-y:auto;overscroll-behavior:contain}
+  .menu-body h3{margin:0 0 4px;font-family:Georgia,serif;font-size:19px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--washi)}
+  .menu-body .sub{color:var(--muted);font-size:12.5px;margin:0 0 12px;line-height:1.5}
+  .menu-panel{display:none}
+  .menu-panel.active{display:block}
+  .kv{display:flex;justify-content:space-between;gap:16px;padding:8px 2px;font-size:14px;
+    border-bottom:1px solid rgba(247,240,221,.12)}
+  .kv span{color:var(--muted)} .kv b{text-align:right}
+  .pouch-row{display:flex;align-items:center;gap:12px;padding:8px 6px;border-radius:10px;
+    border:1px solid transparent;border-bottom:1px solid rgba(247,240,221,.12)}
+  .pouch-row.sel{border-color:var(--accent);background:rgba(232,179,75,.1)}
+  .pouch-row .ic{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;
+    font-size:22px;color:var(--accent);background:rgba(38,53,92,.9);border:1px solid var(--line);border-radius:10px}
+  .pouch-row .grow{flex:1;min-width:0}
+  .pouch-row .grow b{display:block;font-size:15px}
+  .pouch-row .grow small{color:var(--muted);line-height:1.4}
+  .pouch-row .ct{font-size:17px;font-weight:800;min-width:44px;text-align:center}
+  .pouch-row button{min-height:48px;padding:8px 14px}
+  .opt-row{display:flex;align-items:center;gap:12px;padding:10px 2px;
+    border-bottom:1px solid rgba(247,240,221,.12);font-size:14.5px}
+  .opt-row .grow{flex:1}.opt-row small{display:block;color:var(--muted);margin-top:2px;line-height:1.4}
+  .opt-row button{min-width:118px;min-height:50px}
+  #bigMap{width:100%;height:auto;border:1px solid var(--line);border-radius:12px;
+    background:rgba(46,92,70,.5)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+  /* radial wheel: 8 slots */
+  #itemWheel{width:248px;height:248px}
+  #itemWheel button{width:70px;height:62px;border-radius:50%;font-size:10px;line-height:1.25;padding:2px}
+  #itemWheel button .ic{display:block;font-size:19px;color:var(--accent)}
+  #itemWheel button.sel .ic{color:#241a05}
+  #itemWheel button.sel{background:radial-gradient(circle at 35% 30%,#f4c95d,#c98a1e);color:#241a05}
+  #itemWheel .wheel-c{width:74px;height:74px;font-size:10.5px}
+  @media (max-width:640px){
+    .menu-tabs{flex-basis:132px;padding:10px 6px}
+    .menu-tab{font-size:12.5px;min-height:50px;padding:8px 7px;gap:6px}
+    .menu-tab .ic{width:18px;font-size:15px}
+    .menu-tabs h2{font-size:13px}
+    .menu-body{padding:12px}
+    .pouch-row button{padding:8px 10px}
+    #itemSlot{bottom:calc(196px + env(safe-area-inset-bottom));width:66px}
+    #btnMenu{bottom:calc(140px + env(safe-area-inset-bottom));min-width:68px}
+  }
+  @media (orientation:landscape) and (max-height:560px){
+    #itemSlot{bottom:calc(178px + env(safe-area-inset-bottom))}
+    #btnMenu{bottom:calc(124px + env(safe-area-inset-bottom));min-height:46px}
+    .menu-tab{min-height:44px}
+  }
+  @media (min-width:820px) and (hover:hover) and (pointer:fine){
+    #itemSlot{bottom:calc(28px + env(safe-area-inset-bottom))}
+    #btnMenu{display:none}
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -190,6 +290,8 @@
     <div class="bar-row"><span class="lbl" id="monLbl">FOE</span><div class="bar"><i id="monFill"></i></div><span id="monText">—</span></div>
     <div class="bar-row"><span class="lbl">SILK</span><span class="silk-pips" id="silkPips" aria-label="Wirebug charges">●●</span><span id="silkText">wirebug ready</span>
       <span class="lbl" style="width:auto">RIDE</span><div class="bar"><i id="rideFill" style="background:linear-gradient(90deg,#7a5ea7,#c9a7ff);width:0%"></i></div></div>
+    <div id="partRow"><span id="partHead">HEAD ○</span><span id="partTail">TAIL ○</span><span id="faintIcons" aria-label="Faints">♥♥♥</span></div>
+    <div id="buffRow" aria-label="Active buffs"></div>
   </div>
   <div class="meta">
     <span>Quest <b id="questText">—</b></span>
@@ -202,7 +304,7 @@
     <span>Item <b id="itemText">Potion ×3</b></span>
   </div>
   <button class="icon-btn" id="fullscreenBtn" aria-label="Toggle fullscreen" title="Fullscreen">⛶</button>
-  <button class="icon-btn" id="pauseBtn" aria-label="Pause">II</button>
+  <button class="icon-btn" id="pauseBtn" aria-label="Open start menu" title="Start menu (Esc / P)" style="border-radius:12px;min-width:64px;font-size:12px;letter-spacing:.1em">MENU</button>
   <button class="icon-btn" id="muteBtn" aria-label="Mute sound">SND</button>
 </header>
 
@@ -312,16 +414,24 @@
       </div>
     </section>
 
-    <section class="overlay" id="pause" hidden>
-      <h2>Paused</h2>
-      <div class="row">
-        <button class="primary" id="resumeBtn">Resume</button>
-        <button id="pauseMenuBtn">Return to village</button>
+    <section class="overlay" id="pause" hidden aria-label="Start menu">
+      <div class="start-menu">
+        <nav class="menu-tabs" aria-label="Start menu sections">
+          <h2>Start Menu</h2>
+          <div id="menuTabList"></div>
+          <div class="menu-foot">
+            <button class="primary" id="resumeBtn">▶ Resume Quest</button>
+            <button id="pauseMenuBtn">Return to Village</button>
+          </div>
+        </nav>
+        <div class="menu-body" id="menuBody"></div>
       </div>
     </section>
   </div>
 </main>
 
+<div id="itemSlot" aria-label="Selected item"><div class="ic" id="itemSlotIcon">✚</div><div class="nm" id="itemSlotName">Potion</div><div class="ct" id="itemSlotCount">×3</div></div>
+<button id="btnMenu" aria-label="Open start menu">☰ MENU</button>
 <div id="touch" aria-label="Touch controls">
   <div id="stick" aria-label="Move joystick"><div id="nub"></div></div>
   <div class="btns">
@@ -341,8 +451,8 @@
   <b>Controls:</b> WASD / arrows move · <b>J</b> attack · <b>K</b> heavy (bow: hold to charge) ·
   <b>L</b> dodge roll (i-frames) · <b>C</b> wirebug zip / wirefall recovery · <b>V</b> silkbind attack
   (blade lunge / bow aerial shot) · <b>G</b> mount Sora, or ride a glowing monster then <b>G</b> again
-  for the slam · <b>E</b> use item · <b>F</b> item wheel (<b>1–4</b> pick) · <b>H</b> potion ·
-  <b>Q</b> swap blade/bow · <b>P</b> pause.
+  for the slam · <b>E</b> use item · <b>F</b> radial wheel (<b>1–8</b> pick item/shortcut) · <b>H</b> potion ·
+  <b>Q</b> swap blade/bow · <b>Esc</b>/<b>P</b> start menu (Tab/↑↓ switch section).
   Touch: joystick + ATK / HVY / ROLL / SILK / SILK ATK / MOUNT / ITEM.
   Gather glowing spiribirds for temporary buffs; silkbind and part breaks build the ride gauge.
   3 faints or an expired quest timer fails the quest. Progress saves in this browser (localStorage).
@@ -366,6 +476,8 @@ import {
   spendWirebug, tickWirebug, wirebugNextCooldown, canWirefall, silkbindDamage,
   DOG, mountedSpeed, SPIRIBIRDS, spiribirdBuff, collectSpiribird,
   RIDE, addRideGauge, isRideable, rideSlamDamage,
+  MENU_TABS, nextMenuTab, CAMERA_DISTANCES, cameraFactor, nextCameraDistance,
+  RADIAL_SLOTS, radialSlot,
 } from './game-logic.js';
 
 const W = 960, H = 540;
@@ -446,11 +558,12 @@ let wirebug = createWirebugState(), spiribirds = [], birdCounts = {}, rideGauge 
 let riding = null, faintsThisQuest = 0, questPartBreaks = 0, itemWheelT = 0;
 let selectedMeal = 'hp';
 const ITEM_DEFS = [
-  { id: 'potion', label: 'Potion', short: 'POT' },
-  { id: 'flash', label: 'Flash Bomb', short: 'FLSH' },
-  { id: 'capture', label: 'Capture Kit', short: 'CAPT' },
-  { id: 'whetstone', label: 'Whetstone', short: 'WHET' },
+  { id: 'potion', label: 'Potion', short: 'POT', icon: '✚', desc: 'Restores 40 HP.' },
+  { id: 'flash', label: 'Flash Bomb', short: 'FLSH', icon: '✸', desc: 'Stuns the monster; best when it faces you.' },
+  { id: 'capture', label: 'Capture Kit', short: 'CAPT', icon: '◉', desc: 'Trap + tranq. Captures a limping monster up close.' },
+  { id: 'whetstone', label: 'Whetstone', short: 'WHET', icon: '▬', desc: 'Restores sharpness. You are vulnerable while sharpening.' },
 ];
+let menuTab = 'pouch';
 let selectedItem = 0;
 const keys = new Set();
 const joy = { x: 0, y: 0, id: null };
@@ -656,19 +769,38 @@ function cycleItem() {
 }
 function showItemWheel() {
   const wheel = $('itemWheel'); wheel.innerHTML = '';
-  const pos = [[58, 2], [114, 68], [58, 134], [2, 68]]; // top/right/bottom/left
-  ITEM_DEFS.forEach((item, i) => {
+  const C = 124, R = 88; // 8 slots around the centre, Rise-style radial
+  RADIAL_SLOTS.forEach((slot, i) => {
+    const a = -Math.PI / 2 + i * Math.PI / 4;
     const b = document.createElement('button');
-    b.className = i === selectedItem ? 'sel' : '';
-    b.style.left = `${pos[i][0]}px`; b.style.top = `${pos[i][1]}px`;
-    const count = item.id === 'whetstone' ? '∞' : itemCount(item.id);
-    b.textContent = `${item.label} ×${count}`;
-    b.onclick = () => { selectedItem = i; showItemWheel(); updateHud(); };
+    const isSel = slot.kind === 'item' && ITEM_DEFS[selectedItem].id === slot.id;
+    b.className = isSel ? 'sel' : '';
+    b.style.left = `${C + Math.cos(a) * R - 35}px`;
+    b.style.top = `${C + Math.sin(a) * R - 31}px`;
+    const count = slot.kind === 'item'
+      ? ` ×${slot.id === 'whetstone' ? '∞' : itemCount(slot.id)}` : '';
+    b.innerHTML = `<span class="ic">${slot.icon}</span>${slot.short}${count}`;
+    b.setAttribute('aria-label', slot.label);
+    b.onclick = () => activateRadial(i);
     wheel.appendChild(b);
   });
   const c = document.createElement('div'); c.className = 'wheel-c';
-  c.textContent = 'ITEM WHEEL'; wheel.appendChild(c);
-  wheel.hidden = false; itemWheelT = 2.2;
+  const sel = ITEM_DEFS[selectedItem];
+  c.textContent = `${sel.label} ×${sel.id === 'whetstone' ? '∞' : itemCount(sel.id)}`;
+  wheel.appendChild(c);
+  wheel.hidden = false; itemWheelT = 2.6;
+}
+function activateRadial(i) {
+  const slot = radialSlot(i);
+  if (slot.kind === 'item') {
+    selectedItem = ITEM_DEFS.findIndex(d => d.id === slot.id);
+    showItemWheel(); updateHud(); return;
+  }
+  $('itemWheel').hidden = true; itemWheelT = 0;
+  if (slot.id === 'swap') swapWeapon();
+  else if (slot.id === 'mount') mountToggle();
+  else if (slot.id === 'silk') silkZip();
+  else if (slot.id === 'menu') openStartMenu();
 }
 function useItem() {
   if (mode !== 'hunt' || riding) return;
@@ -2420,7 +2552,8 @@ function sync3D(dt) {
   if (mode === 'hunt' || mode === 'pause') {
     const hx = wx(hunter.x), hz = wz(hunter.y);
     const mx = monster ? wx(monster.x) : hx, mz = monster ? wz(monster.y) : hz;
-    desiredPos = tmpV().set(hx * 0.8, 19 * viewScale, hz * 0.8 + 19.5 * viewScale);
+    const cd = cameraFactor(save.options);
+    desiredPos = tmpV().set(hx * 0.8, 19 * viewScale * cd, hz * 0.8 + 19.5 * viewScale * cd);
     desiredTarget = tmpV().set(hx * 0.62 + mx * 0.38, 1.1, hz * 0.62 + mz * 0.38 - 1.5);
   } else {
     menuOrbit += dt * 0.07;
@@ -2466,10 +2599,30 @@ function updateHud() {
   const birds = Object.entries(birdCounts).filter(([, n]) => n > 0)
     .map(([id, n]) => `${SPIRIBIRDS.find(b => b.id === id).name.split(' ')[0]}×${n}`).join(' ');
   $('birdText').textContent = birds || '—';
-  $('silkPips').textContent = '●'.repeat(wirebug.charges) + '○'.repeat(WIREBUG.maxCharges - wirebug.charges);
   $('silkText').textContent = wirebug.charges >= WIREBUG.maxCharges ? 'wirebug ready'
     : `wirebug ${wirebug.charges} (+1 in ${wirebugNextCooldown(wirebug).toFixed(0)}s)`;
   $('rideFill').style.width = `${rideGauge}%`;
+  $('silkPips').textContent = '◆'.repeat(wirebug.charges) + '◇'.repeat(WIREBUG.maxCharges - wirebug.charges);
+  $('itemSlotIcon').textContent = item.icon;
+  $('itemSlotName').textContent = item.label;
+  $('itemSlotCount').textContent = `×${count}`;
+  $('itemSlot').style.display = (mode === 'hunt' || mode === 'pause') ? 'block' : 'none';
+  $('btnMenu').style.display = (mode === 'hunt' || mode === 'pause') ? '' : 'none';
+  $('faintIcons').textContent = '♥'.repeat(Math.max(0, FAINT_LIMIT - faintsThisQuest)) +
+    '♡'.repeat(Math.min(FAINT_LIMIT, faintsThisQuest));
+  if (monster?.parts) {
+    for (const [id, part] of [['partHead', 'head'], ['partTail', 'tail']]) {
+      const el = $(id), broken = monster.parts[part].broken;
+      el.textContent = `${part.toUpperCase()} ${broken ? '✕ broken' : '○'}`;
+      el.classList.toggle('broken', broken);
+    }
+  }
+  const meal = MEALS.find(m => m.id === selectedMeal);
+  const buffs = [`<span class="buff"><i>🍡</i>${meal.name}</span>`];
+  for (const b of SPIRIBIRDS) if (birdCounts[b.id])
+    buffs.push(`<span class="buff"><i style="color:${b.color}">●</i>${b.desc} ×${birdCounts[b.id]}</span>`);
+  if (isRideable(rideGauge)) buffs.push('<span class="buff"><i>♞</i>Rideable!</span>');
+  $('buffRow').innerHTML = (mode === 'hunt' || mode === 'pause') ? buffs.join('') : '';
   drawMinimap();
   $('scoreText').textContent = runScore;
   $('bestText').textContent = save.bestScore;
@@ -2480,6 +2633,9 @@ function drawMinimap() {
   const cv = $('minimap'); if (!cv) return;
   cv.style.display = (mode === 'hunt' || mode === 'pause') ? 'block' : 'none';
   if (cv.style.display === 'none') return;
+  drawMap(cv, false);
+}
+function drawMap(cv, big) {
   const g = cv.getContext('2d'), sx = cv.width / W, sy = cv.height / H;
   g.clearRect(0, 0, cv.width, cv.height);
   g.fillStyle = 'rgba(46,92,70,.55)'; g.fillRect(0, 0, cv.width, cv.height);
@@ -2498,7 +2654,7 @@ function drawMinimap() {
     g.lineTo((hunter.x + Math.cos(hunter.angle) * 34) * sx,
              (hunter.y + Math.sin(hunter.angle) * 34) * sy); g.stroke(); }
   g.fillStyle = 'rgba(247,240,221,.9)'; g.font = 'bold 17px sans-serif';
-  g.fillText('MAP', 10, 22);
+  g.fillText(big ? `${monster?.def.biome ?? ''} arena` : 'MAP', 10, 22);
 }
 function gearLine() {
   return `Blade: ${BLADES[save.bladeTier].name} · Bow: ${BOWS[save.bowTier].name} · ` +
@@ -2638,9 +2794,116 @@ $('lootMenuBtn').onclick = toMenu;
 $('endMenuBtn').onclick = toMenu;
 $('pauseMenuBtn').onclick = toMenu;
 $('retryBtn').onclick = () => { if (mode === 'end' && isCampaignComplete(huntIndex + 1) && hunter.hp > 0) runScore = 0; startHunt(huntIndex); };
+// ---------- v0.7: Rise-style in-quest start menu ----------
+function openStartMenu(tab) {
+  if (mode !== 'hunt' && mode !== 'pause') return;
+  if (tab) menuTab = tab;
+  mode = 'pause'; keys.clear(); joy.x = 0; joy.y = 0;
+  $('itemWheel').hidden = true; itemWheelT = 0;
+  showOnly('pause'); renderStartMenu(); updateHud();
+}
+function closeStartMenu() {
+  if (mode !== 'pause') return;
+  mode = 'hunt'; showOnly(null); updateHud();
+}
 function togglePause() {
-  if (mode === 'hunt') { mode = 'pause'; showOnly('pause'); }
-  else if (mode === 'pause') { mode = 'hunt'; showOnly(null); }
+  if (mode === 'hunt') openStartMenu();
+  else if (mode === 'pause') closeStartMenu();
+}
+function setMenuTab(id) { menuTab = id; renderStartMenu(); }
+function kv(label, value) { return `<div class="kv"><span>${label}</span><b>${value}</b></div>`; }
+function renderStartMenu() {
+  const list = $('menuTabList'); list.innerHTML = '';
+  for (const t of MENU_TABS) {
+    const b = document.createElement('button');
+    b.className = 'menu-tab' + (t.id === menuTab ? ' sel' : '');
+    b.innerHTML = `<span class="ic">${t.icon}</span>${t.label}`;
+    b.setAttribute('aria-current', t.id === menuTab ? 'page' : 'false');
+    b.onclick = () => setMenuTab(t.id);
+    list.appendChild(b);
+  }
+  const body = $('menuBody');
+  const def = monster?.def, q = questInfo(huntIndex);
+  const buff = spiribirdBuff(birdCounts);
+  const meal = MEALS.find(m => m.id === selectedMeal);
+  let html = '';
+  if (menuTab === 'pouch') {
+    html = `<h3>Item Pouch</h3><p class="sub">Select an item for the bottom-right slot, or Use it now (menu closes). F / ITEMS opens the 8-slot radial wheel.</p>` +
+      ITEM_DEFS.map((item, i) => {
+        const count = item.id === 'whetstone' ? '∞' : itemCount(item.id);
+        return `<div class="pouch-row${i === selectedItem ? ' sel' : ''}">
+          <div class="ic">${item.icon}</div>
+          <div class="grow"><b>${item.label}</b><small>${item.desc}</small></div>
+          <div class="ct">×${count}</div>
+          <button data-pouch-select="${i}">${i === selectedItem ? 'Selected' : 'Select'}</button>
+          <button data-pouch-use="${i}" ${count === 0 ? 'disabled' : ''}>Use</button></div>`;
+      }).join('');
+  } else if (menuTab === 'equipment') {
+    const table = save.weaponType === 'bow' ? BOWS : BLADES;
+    html = `<h3>Equipment</h3><p class="sub">Forge upgrades at the village Smithy between quests.</p>` +
+      kv('Weapon', `${weaponName()} (${save.weaponType}, Lv ${weaponTier() + 1})`) +
+      kv('Attack', table[weaponTier()].damage) +
+      kv('Element', `${save.elementType} · ${ELEMENTS[save.elementTier].name} (+${elementalBonus(save.elementType, save.elementTier, def?.weakness)} vs ${def?.name ?? '—'})`) +
+      kv('Sharpness', `${Math.round(hunter?.sharpness ?? SHARPNESS.max)} (${sharpnessTier(hunter?.sharpness ?? SHARPNESS.max)})`) +
+      kv('Armor', `${ARMORS[save.armorTier].name} (Lv ${save.armorTier + 1})`) +
+      kv('Defense', ARMORS[save.armorTier].defense) +
+      kv('Blade / Bow', `${BLADES[save.bladeTier].name} / ${BOWS[save.bowTier].name}`) +
+      kv('Materials', save.materials);
+  } else if (menuTab === 'status') {
+    html = `<h3>Status</h3><p class="sub">Meal and spiribird buffs last for this quest.</p>` +
+      kv('Health', `${Math.ceil(hunter?.hp ?? 0)} / ${hunter?.maxHp ?? HUNTER.maxHp}`) +
+      kv('Stamina', `${Math.floor(hunter?.stamina ?? 0)} / ${hunter?.maxStamina ?? HUNTER.maxStamina}`) +
+      kv('Attack multiplier', `×${((hunter?.attackMul ?? 1) * buff.attackMul).toFixed(2)}`) +
+      kv('Damage taken', `×${buff.damageTakenMul.toFixed(2)}`) +
+      kv('Canteen meal', `${meal.name} — ${meal.desc}`) +
+      kv('Spiribirds', SPIRIBIRDS.map(b => `${b.name.split(' ')[0]} ×${birdCounts[b.id] ?? 0}`).join(' · ')) +
+      kv('Buddies', `Miso the cat · Sora the dog${hunter?.mounted ? ' (mounted)' : ''}`) +
+      kv('Wirebug', `${wirebug.charges}/${WIREBUG.maxCharges} charges`) +
+      kv('Record', `${save.huntsCleared}/${MONSTERS.length} hunts · ${save.captures} captures · best ${save.bestScore}`);
+  } else if (menuTab === 'map') {
+    html = `<h3>Map — ${def?.biome ?? ''}</h3><p class="sub">The quest arena. Birds respawn after collection.</p>
+      <canvas id="bigMap" width="880" height="495" aria-label="Arena map"></canvas>
+      <div class="legend"><span>○ Hunter</span><span style="color:#e5484d">● Monster</span>
+      <span style="color:#e8a04c">● Miso</span><span style="color:#e8d3ae">● Sora</span>
+      <span>● Spiribirds</span></div>`;
+  } else if (menuTab === 'quest') {
+    const part = (n) => monster?.parts?.[n]?.broken ? 'Broken ✕' : 'Intact ○';
+    html = `<h3>Quest Info</h3><p class="sub">${q.board} ${q.stars} — Aokaze Village quest board.</p>` +
+      kv('Objective', `Slay or capture ${def?.name ?? '—'} ${def?.title ?? ''}`) +
+      kv('Monster HP', `${Math.max(0, Math.ceil(monster?.hp ?? 0))} / ${monster?.maxHp ?? 0}${monster && isLimping(monster.hp, monster.maxHp) ? ' · LIMPING — capture!' : ''}`) +
+      kv('Weakness', def?.weakness ?? '—') +
+      kv('Head / Tail', `${part('head')} / ${part('tail')}`) +
+      kv('Time remaining', `${fmtTime(questTimeRemaining(huntIndex, huntTime))} of ${fmtTime(q.timeLimitSec)}`) +
+      kv('Faints', `${faintsThisQuest} / ${FAINT_LIMIT}`) +
+      kv('Rewards', `${q.rewardMaterials}+ materials · capture & part-break bonuses`) +
+      kv('Score', `${runScore} (best ${save.bestScore})`);
+  } else if (menuTab === 'options') {
+    const cam = CAMERA_DISTANCES.find(c => c.id === save.options.camera);
+    html = `<h3>Options</h3><p class="sub">Saved in this browser and applied immediately.</p>
+      <div class="opt-row"><div class="grow"><b>Sound</b><small>Chiptune effects on or off.</small></div>
+        <button id="optSound">${save.muted ? 'Off' : 'On'}</button></div>
+      <div class="opt-row"><div class="grow"><b>Camera distance</b><small>Follow-camera pull-back in quests.</small></div>
+        <button id="optCamera">${cam.label}</button></div>
+      <div class="opt-row"><div class="grow"><b>HUD</b><small>Show or hide bars, minimap and item slot. MENU stays visible.</small></div>
+        <button id="optHud">${save.options.hud ? 'Shown' : 'Hidden'}</button></div>
+      <div class="opt-row"><div class="grow"><b>Fullscreen</b><small>Full-view arena; iPhone Safari may need Add to Home Screen.</small></div>
+        <button id="optFullscreen">Toggle ⛶</button></div>`;
+  }
+  body.innerHTML = html;
+  body.querySelectorAll('[data-pouch-select]').forEach(b => b.onclick = () => {
+    selectedItem = Number(b.dataset.pouchSelect); renderStartMenu(); updateHud(); });
+  body.querySelectorAll('[data-pouch-use]').forEach(b => b.onclick = () => {
+    selectedItem = Number(b.dataset.pouchUse); closeStartMenu(); useItem(); });
+  if (menuTab === 'map') drawMap($('bigMap'), true);
+  const os = $('optSound'); if (os) os.onclick = () => { save.muted = !save.muted; persist(); renderStartMenu(); updateHud(); };
+  const oc = $('optCamera'); if (oc) oc.onclick = () => {
+    save.options.camera = nextCameraDistance(save.options.camera); persist(); renderStartMenu(); };
+  const oh = $('optHud'); if (oh) oh.onclick = () => {
+    save.options.hud = !save.options.hud; persist(); applyOptions(); renderStartMenu(); };
+  const of = $('optFullscreen'); if (of) of.onclick = toggleFullscreen;
+}
+function applyOptions() {
+  document.body.classList.toggle('hud-off', !save.options.hud);
 }
 async function toggleFullscreen() {
   const el = document.documentElement;
@@ -2666,13 +2929,21 @@ async function toggleFullscreen() {
 }
 $('fullscreenBtn').onclick = toggleFullscreen;
 $('pauseBtn').onclick = togglePause;
+$('btnMenu').onclick = () => openStartMenu();
 $('resumeBtn').onclick = togglePause;
 $('muteBtn').onclick = () => { save.muted = !save.muted; persist(); updateHud(); };
 
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
   if (e.repeat) return;
+  if (mode === 'pause') { // start menu: tab navigation only, game stays paused
+    if (k === 'escape' || k === 'p') closeStartMenu();
+    else if (k === 'tab') setMenuTab(nextMenuTab(menuTab, e.shiftKey ? -1 : 1));
+    else if (k === 'arrowdown' || k === 'arrowright') setMenuTab(nextMenuTab(menuTab, 1));
+    else if (k === 'arrowup' || k === 'arrowleft') setMenuTab(nextMenuTab(menuTab, -1));
+    return;
+  }
   keys.add(k);
   if (k === 'j') attack(false);
   else if (k === 'k') startCharge();
@@ -2680,8 +2951,8 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'h') potion();
   else if (k === 'e') useItem();
   else if (k === 'f' && e.shiftKey) toggleFullscreen();
-  else if (k === 'f') cycleItem();
-  else if (['1', '2', '3', '4'].includes(k)) { selectedItem = Number(k) - 1; showItemWheel(); updateHud(); }
+  else if (k === 'f') showItemWheel();
+  else if (['1','2','3','4','5','6','7','8'].includes(k)) activateRadial(Number(k) - 1);
   else if (k === 'c') silkZip();
   else if (k === 'v') silkbindAttack();
   else if (k === 'g') mountToggle();
@@ -2724,7 +2995,7 @@ bindBtn('btnAtk', () => attack(false));
 bindBtn('btnHvy', startCharge, releaseCharge);
 bindBtn('btnRoll', roll);
 bindBtn('btnItem', useItem);
-bindBtn('btnCycle', cycleItem);
+bindBtn('btnCycle', () => { showItemWheel(); });
 bindBtn('btnWpn', swapWeapon);
 bindBtn('btnSilk', silkZip);
 bindBtn('btnSilkAtk', silkbindAttack);
@@ -2753,7 +3024,7 @@ monster = { def: MONSTERS[huntIndex], x: W/2, y: 150, hp: MONSTERS[huntIndex].hp
   parts: { head: { hp: 1, broken: false }, tail: { hp: 1, broken: false } } };
 arrows = shots = telegraphs = zones = strikes = particles = floaters = [];
 init3D();
-refreshMenu(); updateHud();
+applyOptions(); refreshMenu(); updateHud();
 requestAnimationFrame(frame);
 
 </script>

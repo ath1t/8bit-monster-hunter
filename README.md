@@ -41,6 +41,30 @@ Red (or blue, for lightning) indicators telegraph every big attack — dodge-rol
 through them: your roll has i-frames. Carve loot after each hunt and spend
 materials on blade, bow, armor and element upgrades.
 
+## v0.7 — Rise-style in-quest menu + HUD
+
+Layout/structure reference only — all art, icons (unicode glyphs), colors and
+text are original; no assets from any existing game.
+
+- **Start menu** (`Esc`/`P`, header MENU, or the touch **☰ MENU** button;
+  pauses the quest): left tab column — **Item Pouch** (counts, Select for the
+  item slot, Use closes the menu and uses it), **Equipment** (weapon/armor/
+  element stats), **Status** (HP/stamina, meal + spiribird buffs, buddies),
+  **Map** (large arena map with hunter/monster/buddies/birds + legend),
+  **Quest Info** (objective, monster HP/parts, timer, faints, rewards),
+  **Options** (sound, camera distance Near/Normal/Far, HUD show/hide,
+  fullscreen — persisted in the save) — plus Resume and Return to Village
+  (abandon). `Tab`/`Shift+Tab` or arrow keys switch sections; large tap
+  targets; phone portrait/landscape and desktop layouts.
+- **HUD**: top-left segmented HP/stamina bars with sharpness beneath, buff
+  icon row (meal, spiribirds, rideable), head/tail part indicators, faint
+  hearts, wirebug ◆ charge icons, ride gauge; top-right minimap; quest
+  timer/faints in the meta strip; bottom-right selected-item slot with icon,
+  name and count.
+- **Radial wheel**: 8 slots (`F`/ITEMS, tap, or `1`–`8`) — Potion, Flash
+  Bomb, Capture Kit and Whetstone on the cardinals; Swap Weapon, Mount
+  Buddy, Wirebug Zip and Start Menu shortcuts on the diagonals.
+
 ## v0.6 — Aokaze Village (Rise-style structure, original implementation)
 
 - **Village hub menu**: Quest Board (Village/Hub quest cards with stars,
@@ -186,13 +210,13 @@ and an 8-tier element track (fire / ice / thunder, switchable for free).
 | Heavy / charged shot | `K` (hold with bow, release to loose) | `HVY` (hold/release) |
 | Dodge roll (i-frames) | `L` or Space | `ROLL` |
 | Use selected item | `E` | Item button (shows name + count) |
-| Item wheel | `F` (or `1`–`4` to pick directly) | `ITEMS` (tap wheel) |
+| Radial wheel (8 slots) | `F` (or `1`–`8`: items + swap/mount/silk/menu) | `ITEMS` (tap slot) |
 | Potion (direct) | `H` | — (cycle to it) |
 | Wirebug zip / wirefall | `C` | `SILK` |
 | Silkbind attack | `V` | `SILK ATK` |
 | Mount Sora / ride monster / slam | `G` | `MOUNT` |
 | Swap blade/bow | `Q` | `WPN` |
-| Pause | `P` / Esc | `II` (header) |
+| Start menu (pauses) | `Esc` / `P`, then `Tab`/arrows for sections | `☰ MENU` or header `MENU` |
 | Fullscreen | `Shift`+`F` | `⛶` (header) |
 
 Stamina pays for attacks, rolls and charged shots, and refills after a short
@@ -227,7 +251,7 @@ redeploys after running the smoke tests.)
 
 Progress (best score, unlocked hunt, hunts cleared, captures, part breaks,
 monster rides, spiribirds, faints, materials, weapon choice and tiers, armor
-tier, element choice and tier, character/buddy customization, mute) is stored in
+tier, element choice and tier, character/buddy customization, mute, menu options) is stored in
 `localStorage` in the player's
 browser. Note: the Muse Space version of this game saves server-side
 instead, so progress does not carry between the two versions.
@@ -247,7 +271,7 @@ tests/smoke.mjs             Node smoke tests for the logic module
 node tests/smoke.mjs
 ```
 
-52 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
+55 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
 damage, stamina spend/regen, dodge i-frames, potions, loot, upgrade costs,
 score, win/lose/enrage thresholds, swing arcs, 8-hunt progression, save
 validation, the v0.3 systems (elemental bonus, part breaks, capture window,
@@ -256,12 +280,14 @@ meal buffs, sharpness falloff, flash stun, companion heal), and v0.5
 capture/part-breaks on new monsters, hazard zones, customization options
 and save migration), and v0.6 (quest ranks/timer, 3-faint limit, reward
 breakdown, wirebug charges/cooldowns/wirefall, silkbind damage, dog mount
-speed, spiribird stacking/caps, ride gauge/slam). All passing at time of
+speed, spiribird stacking/caps, ride gauge/slam), and v0.7 (start-menu
+tab cycling, options validation/save migration/camera factors, 8-slot
+radial layout). All passing at time of
 writing (Node 24).
 
 ## Verification status (honest)
 
-- ✅ Logic smoke tests pass (52/52); JS syntax-checked (including the inline
+- ✅ Logic smoke tests pass (55/55); JS syntax-checked (including the inline
   module with its CDN import); DOM id / duplicate-id / import-export
   cross-checks clean; page + module serve with HTTP 200; the pinned
   Three.js CDN URL verified reachable; all 3D model/environment builders
@@ -290,7 +316,8 @@ writing (Node 24).
 - [x] v0.5 — 8 hunts / 8 biomes (Frosthorn, Mirejaw, Duneveil, Ashlord elder-dragon boss), character customization + hunter record, per-biome props/ambient particles, 8-tier gear
 - [x] v0.6 — Aokaze Village hub (Quest Board/Canteen/Smithy/Buddy Plaza/Record), wirebug silkbind + wirefall, rideable dog buddy Sora, spiribirds, monster riding, Village/Hub quests with 3-faint limit + timer + rewards breakdown, item wheel + minimap
 - [x] v0.6.1 — full view: edge-to-edge canvas, overlay HUD/hub/touch, safe-area insets, fullscreen toggle with iOS fallback, orientation/visualViewport resize, portrait camera pull-back
-- [ ] v0.7 — balance pass from playtesting; weapon/armor crafting tree view
+- [x] v0.7 — Rise-style in-quest start menu (Item Pouch/Equipment/Status/Map/Quest Info/Options), segmented HUD with buff/part/faint/wirebug indicators + item slot, 8-slot radial wheel, persisted options
+- [ ] v0.7.1 — balance pass from playtesting; weapon/armor crafting tree view
 - [ ] v0.8 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
 - [ ] Later — co-op hunt, daily hunt modifier, leaderboard
 

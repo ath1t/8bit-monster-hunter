@@ -214,6 +214,7 @@ export function defaultSave() {
     elementType: 'fire', elementTier: 0,
     captures: 0, partBreaks: 0, rides: 0, spiribirds: 0, faints: 0,
     look: { ...DEFAULT_LOOK },
+    options: { ...DEFAULT_OPTIONS },
   };
 }
 
@@ -239,6 +240,7 @@ export function mergeSave(raw) {
   s.faints = num(raw.faints, 0, 99999, 0);
   s.partBreaks = num(raw.partBreaks, 0, 99999, 0);
   s.look = mergeLook(raw.look);
+  s.options = mergeOptions(raw.options);
   return s;
 }
 
@@ -553,4 +555,63 @@ export function isRideable(gauge) { return (gauge ?? 0) >= RIDE.threshold; }
 /** Final slam damage scales with quest rank; light mounted hits chip away. */
 export function rideSlamDamage(huntIndex) {
   return RIDE.slamBase + clamp(huntIndex | 0, 0, MONSTERS.length - 1) * 28;
+}
+
+// ---------- v0.7: in-quest start menu + HUD options (original layout) ----------
+
+/** Left tab column of the in-quest start menu, top to bottom. */
+export const MENU_TABS = [
+  { id: 'pouch', label: 'Item Pouch', icon: '▣' },
+  { id: 'equipment', label: 'Equipment', icon: '⚔' },
+  { id: 'status', label: 'Status', icon: '♥' },
+  { id: 'map', label: 'Map', icon: '◎' },
+  { id: 'quest', label: 'Quest Info', icon: '✦' },
+  { id: 'options', label: 'Options', icon: '⚙' },
+];
+export function isMenuTab(id) { return MENU_TABS.some(t => t.id === id); }
+/** Cycle the start-menu tab by dir (+1/-1), wrapping; unknown -> first/last. */
+export function nextMenuTab(current, dir = 1) {
+  const i = MENU_TABS.findIndex(t => t.id === current);
+  if (i < 0) return dir < 0 ? MENU_TABS[MENU_TABS.length - 1].id : MENU_TABS[0].id;
+  return MENU_TABS[(i + (dir < 0 ? -1 : 1) + MENU_TABS.length) % MENU_TABS.length].id;
+}
+
+/** Persisted display options. cameraDistance scales the follow camera. */
+export const CAMERA_DISTANCES = [
+  { id: 'near', label: 'Near', factor: 0.82 },
+  { id: 'normal', label: 'Normal', factor: 1 },
+  { id: 'far', label: 'Far', factor: 1.28 },
+];
+export const DEFAULT_OPTIONS = { camera: 'normal', hud: true };
+export function mergeOptions(raw) {
+  const o = { ...DEFAULT_OPTIONS };
+  if (!raw || typeof raw !== 'object') return o;
+  if (CAMERA_DISTANCES.some(c => c.id === raw.camera)) o.camera = raw.camera;
+  o.hud = raw.hud !== false;
+  return o;
+}
+export function cameraFactor(options) {
+  return CAMERA_DISTANCES.find(c => c.id === options?.camera)?.factor ?? 1;
+}
+export function nextCameraDistance(current) {
+  const i = CAMERA_DISTANCES.findIndex(c => c.id === current);
+  return CAMERA_DISTANCES[(i + 1) % CAMERA_DISTANCES.length].id;
+}
+
+/**
+ * 8-slot radial wheel: 4 pouch items on the cardinals, 4 shortcuts on the
+ * diagonals (Rise-style radial shortcuts, original labels).
+ */
+export const RADIAL_SLOTS = [
+  { kind: 'item', id: 'potion', label: 'Potion', short: 'POT', icon: '✚' },
+  { kind: 'action', id: 'swap', label: 'Swap Weapon', short: 'SWAP', icon: '⇄' },
+  { kind: 'item', id: 'flash', label: 'Flash Bomb', short: 'FLSH', icon: '✸' },
+  { kind: 'action', id: 'mount', label: 'Mount Buddy', short: 'MOUNT', icon: '♞' },
+  { kind: 'item', id: 'capture', label: 'Capture Kit', short: 'CAPT', icon: '◉' },
+  { kind: 'action', id: 'silk', label: 'Wirebug Zip', short: 'SILK', icon: '◆' },
+  { kind: 'item', id: 'whetstone', label: 'Whetstone', short: 'WHET', icon: '▬' },
+  { kind: 'action', id: 'menu', label: 'Start Menu', short: 'MENU', icon: '☰' },
+];
+export function radialSlot(index) {
+  return RADIAL_SLOTS[((index | 0) % RADIAL_SLOTS.length + RADIAL_SLOTS.length) % RADIAL_SLOTS.length];
 }
