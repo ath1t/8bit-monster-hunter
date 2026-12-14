@@ -19,6 +19,8 @@ import {
   canWirefall, silkbindDamage, DOG, DOG_FURS, mountedSpeed,
   SPIRIBIRDS, SPIRIBIRD_CAP, spiribirdBuff, collectSpiribird,
   RIDE, rideGaugeGain, addRideGauge, isRideable, rideSlamDamage,
+  MENU_TABS, isMenuTab, nextMenuTab, CAMERA_DISTANCES, DEFAULT_OPTIONS,
+  mergeOptions, cameraFactor, nextCameraDistance, RADIAL_SLOTS, radialSlot,
 } from '../game-logic.js';
 
 let passed = 0;
@@ -421,6 +423,43 @@ test('monster riding: gauge builds from silkbind/parts, slam scales', () => {
   assert.ok(rideGaugeGain('silkbind') > rideGaugeGain('light'));
   assert.ok(rideSlamDamage(7) > rideSlamDamage(0));
   assert.ok(RIDE.durationSec >= 4 && RIDE.lightHit > 0);
+});
+
+test('v0.7 start menu tabs cycle with wrap', () => {
+  assert.deepEqual(MENU_TABS.map(t => t.id),
+    ['pouch', 'equipment', 'status', 'map', 'quest', 'options']);
+  assert.equal(isMenuTab('map'), true); assert.equal(isMenuTab('nope'), false);
+  assert.equal(nextMenuTab('pouch', 1), 'equipment');
+  assert.equal(nextMenuTab('options', 1), 'pouch'); // wraps
+  assert.equal(nextMenuTab('pouch', -1), 'options');
+  assert.equal(nextMenuTab('bogus', 1), 'pouch');
+  assert.equal(nextMenuTab('bogus', -1), 'options');
+});
+test('v0.7 options validate, persist in save, camera factor scales', () => {
+  assert.deepEqual(mergeOptions(null), DEFAULT_OPTIONS);
+  assert.deepEqual(mergeOptions({ camera: 'far', hud: false }), { camera: 'far', hud: false });
+  assert.deepEqual(mergeOptions({ camera: 'orbit', hud: 'yes' }), DEFAULT_OPTIONS);
+  assert.ok(cameraFactor({ camera: 'near' }) < 1);
+  assert.equal(cameraFactor({ camera: 'normal' }), 1);
+  assert.ok(cameraFactor({ camera: 'far' }) > 1);
+  assert.equal(cameraFactor(null), 1);
+  assert.equal(nextCameraDistance('near'), 'normal');
+  assert.equal(nextCameraDistance('far'), 'near'); // wraps
+  const old = mergeSave({ huntsCleared: 3 }); // pre-v0.7 save migrates
+  assert.equal(old.huntsCleared, 3);
+  assert.deepEqual(old.options, DEFAULT_OPTIONS);
+  assert.deepEqual(mergeSave({ options: { camera: 'near', hud: false } }).options,
+    { camera: 'near', hud: false });
+});
+test('v0.7 radial wheel has 8 slots: 4 items + 4 shortcuts', () => {
+  assert.equal(RADIAL_SLOTS.length, 8);
+  assert.deepEqual(RADIAL_SLOTS.filter(x => x.kind === 'item').map(x => x.id),
+    ['potion', 'flash', 'capture', 'whetstone']);
+  assert.deepEqual(RADIAL_SLOTS.filter(x => x.kind === 'action').map(x => x.id),
+    ['swap', 'mount', 'silk', 'menu']);
+  assert.equal(radialSlot(0).id, 'potion');
+  assert.equal(radialSlot(8).id, 'potion'); // wraps
+  assert.equal(radialSlot(-1).id, 'menu');
 });
 
 console.log(`\n${passed} tests passed${process.exitCode ? ' (with failures above)' : ''}`);
