@@ -21,6 +21,9 @@ import {
   RIDE, rideGaugeGain, addRideGauge, isRideable, rideSlamDamage,
   MENU_TABS, isMenuTab, nextMenuTab, CAMERA_DISTANCES, DEFAULT_OPTIONS,
   mergeOptions, cameraFactor, nextCameraDistance, RADIAL_SLOTS, radialSlot,
+  UI_STATES, isUiState, uiTransition, visibleUi, SETTINGS_CATEGORIES,
+  isSettingsCategory, nextSettingsCategory, QUALITY_PRESETS, qualityPreset,
+  nextQuality, fovFactor,
 } from '../game-logic.js';
 
 let passed = 0;
@@ -437,7 +440,7 @@ test('v0.7 start menu tabs cycle with wrap', () => {
 });
 test('v0.7 options validate, persist in save, camera factor scales', () => {
   assert.deepEqual(mergeOptions(null), DEFAULT_OPTIONS);
-  assert.deepEqual(mergeOptions({ camera: 'far', hud: false }), { camera: 'far', hud: false });
+  assert.deepEqual(mergeOptions({ camera: 'far', hud: false }), { ...DEFAULT_OPTIONS, camera: 'far', hud: false });
   assert.deepEqual(mergeOptions({ camera: 'orbit', hud: 'yes' }), DEFAULT_OPTIONS);
   assert.ok(cameraFactor({ camera: 'near' }) < 1);
   assert.equal(cameraFactor({ camera: 'normal' }), 1);
@@ -449,7 +452,7 @@ test('v0.7 options validate, persist in save, camera factor scales', () => {
   assert.equal(old.huntsCleared, 3);
   assert.deepEqual(old.options, DEFAULT_OPTIONS);
   assert.deepEqual(mergeSave({ options: { camera: 'near', hud: false } }).options,
-    { camera: 'near', hud: false });
+    { ...DEFAULT_OPTIONS, camera: 'near', hud: false });
 });
 test('v0.7 radial wheel has 8 slots: 4 items + 4 shortcuts', () => {
   assert.equal(RADIAL_SLOTS.length, 8);
@@ -460,6 +463,70 @@ test('v0.7 radial wheel has 8 slots: 4 items + 4 shortcuts', () => {
   assert.equal(radialSlot(0).id, 'potion');
   assert.equal(radialSlot(8).id, 'potion'); // wraps
   assert.equal(radialSlot(-1).id, 'menu');
+});
+
+test('v0.8 UI state machine transitions', () => {
+  assert.deepEqual(UI_STATES, ['title','village','playing','paused','settings','howto','loot','end']);
+  assert.equal(isUiState('paused'), true); assert.equal(isUiState('bogus'), false);
+  assert.equal(uiTransition('title','questBoard'), 'village');
+  assert.equal(uiTransition('title','settings'), 'settings');
+  assert.equal(uiTransition('village','startQuest'), 'playing');
+  assert.equal(uiTransition('playing','pause'), 'paused');
+  assert.equal(uiTransition('paused','resume'), 'playing');
+  assert.equal(uiTransition('paused','settings'), 'settings');
+  assert.equal(uiTransition('paused','returnVillage'), 'village');
+  assert.equal(uiTransition('playing','questComplete'), 'loot');
+  assert.equal(uiTransition('loot','nextQuest'), 'playing');
+  assert.equal(uiTransition('playing','bogus-event'), 'playing'); // unknown = stay
+  assert.equal(uiTransition('bogus-state','pause'), 'title');    // unknown = title
+});
+test('v0.8 controls only while playing; pause shows settings buttons', () => {
+  for (const st of UI_STATES) {
+    const v = visibleUi(st);
+    assert.equal(v.controls, st === 'playing', `${st} controls`);
+    assert.equal(v.hud, st === 'playing', `${st} hud`);
+    assert.equal(v.headerClutter, false, `${st} clutter`);
+  }
+  assert.equal(visibleUi('title').titleButtons, true);
+  assert.equal(visibleUi('paused').pauseMenu, true);
+  assert.equal(visibleUi('paused').controls, false);
+  assert.equal(visibleUi('settings').settings, true);
+  assert.equal(visibleUi('village').villageHub, true);
+});
+test('v0.8 settings categories cycle', () => {
+  assert.deepEqual(SETTINGS_CATEGORIES.map(c => c.id),
+    ['graphics','audio','controls','gameplay','interface']);
+  assert.equal(isSettingsCategory('audio'), true);
+  assert.equal(nextSettingsCategory('graphics', 1), 'audio');
+  assert.equal(nextSettingsCategory('interface', 1), 'graphics');
+  assert.equal(nextSettingsCategory('graphics', -1), 'interface');
+});
+test('v0.8 quality presets scale pixel ratio/shadow/particles', () => {
+  const [low, med, high] = QUALITY_PRESETS;
+  assert.ok(low.pixelRatio < med.pixelRatio && med.pixelRatio < high.pixelRatio);
+  assert.ok(low.shadowMap < med.shadowMap && med.shadowMap < high.shadowMap);
+  assert.ok(low.particles < med.particles && med.particles < high.particles);
+  assert.equal(qualityPreset('bogus').id, 'medium');
+  assert.equal(nextQuality('low'), 'medium');
+  assert.equal(nextQuality('high'), 'low');
+});
+test('v0.8 settings merge clamps and migrates old saves', () => {
+  const o = mergeOptions({ quality:'high', fov:999, sfxVolume:-5, touchSize:200,
+    touchOpacity:1, hudScale:10, damageNumbers:false, minimap:false,
+    monsterBar:false, fps:true });
+  assert.equal(o.quality, 'high'); assert.equal(o.fov, 120);
+  assert.equal(o.sfxVolume, 0); assert.equal(o.touchSize, 130);
+  assert.equal(o.touchOpacity, 40); assert.equal(o.hudScale, 80);
+  assert.equal(o.damageNumbers, false); assert.equal(o.minimap, false);
+  assert.equal(o.monsterBar, false); assert.equal(o.fps, true);
+  assert.equal(mergeOptions({ quality:'ultra' }).quality, 'medium');
+  assert.equal(fovFactor({ fov: 100 }), 1);
+  assert.ok(Math.abs(fovFactor({ fov: 120 }) - 1.2) < 1e-9);
+  assert.equal(fovFactor(null), 1);
+  const old = mergeSave({ huntsCleared: 2, options: { camera: 'far' } }); // pre-v0.8
+  assert.equal(old.options.camera, 'far');
+  assert.equal(old.options.quality, 'medium');
+  assert.equal(old.options.fps, false);
 });
 
 console.log(`\n${passed} tests passed${process.exitCode ? ' (with failures above)' : ''}`);
