@@ -212,7 +212,7 @@ export function defaultSave() {
     bestScore: 0, unlockedHunt: 0, huntsCleared: 0, materials: 0,
     weaponType: 'blade', bladeTier: 0, bowTier: 0, armorTier: 0, muted: false,
     elementType: 'fire', elementTier: 0,
-    captures: 0, partBreaks: 0,
+    captures: 0, partBreaks: 0, rides: 0, spiribirds: 0, faints: 0,
     look: { ...DEFAULT_LOOK },
   };
 }
@@ -234,6 +234,9 @@ export function mergeSave(raw) {
   s.elementType = ELEMENT_TYPES.includes(raw.elementType) ? raw.elementType : 'fire';
   s.muted = raw.muted === true;
   s.captures = num(raw.captures, 0, 99999, 0);
+  s.rides = num(raw.rides, 0, 99999, 0);
+  s.spiribirds = num(raw.spiribirds, 0, 999999, 0);
+  s.faints = num(raw.faints, 0, 99999, 0);
   s.partBreaks = num(raw.partBreaks, 0, 99999, 0);
   s.look = mergeLook(raw.look);
   return s;
@@ -293,9 +296,9 @@ export function captureBonus(huntIndex) {
 
 // --- pre-hunt meal buffs (one per hunt) ---
 export const MEALS = [
-  { id: 'hp', name: 'Hearty Meal', desc: '+30 max HP' },
-  { id: 'attack', name: 'Fierce Meal', desc: '+15% attack' },
-  { id: 'stamina', name: 'Runner Meal', desc: '+40 max stamina' },
+  { id: 'hp', name: 'Hearty Dango Skewers', desc: '+30 max HP' },
+  { id: 'attack', name: 'Fierce Dango Skewers', desc: '+15% attack' },
+  { id: 'stamina', name: 'Runner Dango Skewers', desc: '+40 max stamina' },
 ];
 
 export function mealBuff(mealId) {
@@ -382,13 +385,20 @@ export const MISO_FURS = [
   { id: 'cream', name: 'Cream', color: '#e8dcc0', color2: '#f4ecd8' },
   { id: 'calico', name: 'Calico', color: '#c97b4a', color2: '#e8dcc0' },
 ];
+export const DOG_FURS = [
+  { id: 'cream', name: 'Cream', color: '#e8d3ae', color2: '#c9a876' },
+  { id: 'rust', name: 'Rust', color: '#b4663a', color2: '#8a4a28' },
+  { id: 'charcoal', name: 'Charcoal', color: '#3c3a3e', color2: '#5a565e' },
+  { id: 'snow', name: 'Snow', color: '#f2eee4', color2: '#d8d2c2' },
+  { id: 'indigo', name: 'Indigo', color: '#46506e', color2: '#303a52' },
+];
 export const DEFAULT_LOOK = {
   hairStyle: 'spiky', hairColor: 'brown', armorColor: 'hunter',
-  scarfColor: 'gold', misoFur: 'ginger', misoScarf: 'crimson',
+  scarfColor: 'gold', misoFur: 'ginger', misoScarf: 'crimson', dogFur: 'cream',
 };
 const LOOK_OPTIONS = {
   hairStyle: HAIR_STYLES, hairColor: HAIR_COLORS, armorColor: ARMOR_COLORS,
-  scarfColor: SCARF_COLORS, misoFur: MISO_FURS, misoScarf: SCARF_COLORS,
+  scarfColor: SCARF_COLORS, misoFur: MISO_FURS, misoScarf: SCARF_COLORS, dogFur: DOG_FURS,
 };
 /** Validate a saved look; unknown/missing fields fall back to defaults (old saves migrate). */
 export function mergeLook(raw) {
@@ -407,4 +417,140 @@ export function nextLookOption(key, id) {
   if (!options.length) return id;
   const i = options.findIndex(o => o.id === id);
   return options[(i + 1) % options.length].id;
+}
+
+
+// ---------- v0.6: Rise-style pillars (original names/systems) ----------
+// Style/structure reference only: village hub, wirebug-style silkbind,
+// rideable dog buddy, endemic buff birds, monster riding, quest ranks.
+// Every name, monster, number and asset here is original.
+
+export const VILLAGE = {
+  name: 'Aokaze Village',
+  tagline: 'Wind, silk and dango beneath the pine ridge',
+  areas: ['Quest Board', 'Canteen', 'Smithy', 'Buddy Plaza', 'Hunter Record'],
+};
+
+/** Village Quests 1-4, Hub Quests 5-8. Arena-length timer, 3-faint limit. */
+export const FAINT_LIMIT = 3;
+export function questInfo(huntIndex) {
+  const i = clamp(huntIndex | 0, 0, MONSTERS.length - 1);
+  const hub = i >= 4;
+  return {
+    huntIndex: i,
+    board: hub ? 'Hub Quest' : 'Village Quest',
+    rank: hub ? i - 3 : i + 1,              // Village 1-4 stars, Hub 1-4 stars
+    stars: '★'.repeat((hub ? i - 3 : i + 1)),
+    faintLimit: FAINT_LIMIT,
+    timeLimitSec: hub ? 600 : 480,          // 8:00 village / 10:00 hub arena quests
+    rewardMaterials: lootFor(MONSTERS[i].id).materials,
+  };
+}
+export function questTimeRemaining(huntIndex, elapsedSec) {
+  return Math.max(0, questInfo(huntIndex).timeLimitSec - Math.max(0, elapsedSec));
+}
+export function isQuestTimedOut(huntIndex, elapsedSec) {
+  return elapsedSec >= questInfo(huntIndex).timeLimitSec;
+}
+/** After a faint: revive unless this was the third faint. */
+export function faintOutcome(faintsThisQuest) {
+  return faintsThisQuest >= FAINT_LIMIT ? 'quest-failed' : 'revive';
+}
+export function faintScorePenalty(faintsThisQuest) {
+  return Math.max(0, faintsThisQuest | 0) * 250;
+}
+/** Quest-complete reward breakdown (score parts sum to total). */
+export function questRewardBreakdown({ huntIndex = 0, seconds = 0, hpRemaining = 0,
+  captured = false, partBreaks = 0, faints = 0, materials = 0 } = {}) {
+  const base = scoreFor(huntIndex, seconds, hpRemaining);
+  const capture = captured ? captureBonus(huntIndex).score : 0;
+  const parts = Math.max(0, partBreaks | 0) * 150;
+  const penalty = faintScorePenalty(faints);
+  return { base, capture, parts, penalty, materials,
+    total: Math.max(0, base + capture + parts - penalty) };
+}
+
+// --- wirebug-style silkbind: 2 charges, each recharges independently ---
+export const WIREBUG = {
+  maxCharges: 2, cooldownSec: 6, zipDistance: 230, zipDuration: 0.32,
+  wirefallWindowSec: 1.25, knockdownSec: 1.15,
+};
+export function createWirebugState() {
+  return { charges: WIREBUG.maxCharges, cooldowns: [] }; // seconds left per spent charge
+}
+/** Spend one charge. Returns a NEW state, or null if none available. */
+export function spendWirebug(state) {
+  if (!state || state.charges <= 0) return null;
+  return { charges: state.charges - 1,
+    cooldowns: [...(state.cooldowns ?? []), WIREBUG.cooldownSec] };
+}
+/** Advance recharge timers; finished charges come back (capped). Pure. */
+export function tickWirebug(state, dt) {
+  const cooldowns = (state?.cooldowns ?? []).map(c => c - Math.max(0, dt));
+  const restored = cooldowns.filter(c => c <= 0).length;
+  return {
+    charges: clamp((state?.charges ?? 0) + restored, 0, WIREBUG.maxCharges),
+    cooldowns: cooldowns.filter(c => c > 0),
+  };
+}
+/** Seconds until the next charge returns (0 when full). */
+export function wirebugNextCooldown(state) {
+  const cds = state?.cooldowns ?? [];
+  return cds.length ? Math.max(0, Math.min(...cds)) : 0;
+}
+/** Wirefall: recover from knockdown only inside the window, with a charge. */
+export function canWirefall(knockdownElapsed, charges) {
+  return charges > 0 && knockdownElapsed >= 0 && knockdownElapsed <= WIREBUG.wirefallWindowSec;
+}
+/** Silkbind attack damage: blade lunging slash / bow aerial volley shot. */
+export function silkbindDamage(weaponType, tier) {
+  const base = calcDamage(weaponType, tier, false);
+  return Math.round(base * (weaponType === 'bow' ? 2.1 : 2.4));
+}
+
+// --- rideable dog buddy (alongside the cat) ---
+export const DOG = {
+  name: 'Sora', pokeDamage: 6, pokeCooldown: 3.1,
+  mountSpeedFactor: 1.68, mountStaminaFactor: 0.35,
+};
+export function mountedSpeed(baseSpeed, mounted) {
+  return baseSpeed * (mounted ? DOG.mountSpeedFactor : 1);
+}
+
+// --- endemic spiribird-style buff birds (temporary, per quest) ---
+export const SPIRIBIRDS = [
+  { id: 'hp', name: 'Verdant Bird', color: '#57cc5e', desc: '+10 max HP' },
+  { id: 'stamina', name: 'Amber Bird', color: '#f2c94c', desc: '+15 max stamina' },
+  { id: 'attack', name: 'Crimson Bird', color: '#ef476f', desc: '+5% attack' },
+  { id: 'defense', name: 'Tangerine Bird', color: '#ff9a4c', desc: '-5% damage taken' },
+];
+export const SPIRIBIRD_CAP = 5; // per type, per quest
+export function spiribirdBuff(counts = {}) {
+  const n = (id) => clamp(counts[id] | 0, 0, SPIRIBIRD_CAP);
+  return {
+    maxHpBonus: n('hp') * 10,
+    staminaBonus: n('stamina') * 15,
+    attackMul: 1 + n('attack') * 0.05,
+    damageTakenMul: Math.max(0.7, 1 - n('defense') * 0.05),
+  };
+}
+/** Collect one bird. Returns new counts, or null at the per-type cap. */
+export function collectSpiribird(counts = {}, id) {
+  if (!SPIRIBIRDS.some(b => b.id === id)) return null;
+  if ((counts[id] | 0) >= SPIRIBIRD_CAP) return null;
+  return { ...counts, [id]: (counts[id] | 0) + 1 };
+}
+
+// --- monster riding: silkbind/part damage builds a rideable state ---
+export const RIDE = { threshold: 100, durationSec: 6, slamBase: 90, lightHit: 18 };
+export function rideGaugeGain(source) {
+  return { silkbind: 34, partBreak: 30, flash: 14, heavy: 8, light: 3 }[source] ?? 0;
+}
+export function addRideGauge(gauge, source) {
+  return clamp((gauge ?? 0) + rideGaugeGain(source), 0, RIDE.threshold);
+}
+export function isRideable(gauge) { return (gauge ?? 0) >= RIDE.threshold; }
+/** Final slam damage scales with quest rank; light mounted hits chip away. */
+export function rideSlamDamage(huntIndex) {
+  return RIDE.slamBase + clamp(huntIndex | 0, 0, MONSTERS.length - 1) * 28;
 }

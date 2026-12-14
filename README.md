@@ -1,20 +1,26 @@
-# Monster Hunter 3D
+# Monster Hunter 3D — Aokaze Village
 
 An original, realistic-styled **3D** arena monster hunter that runs in the
-browser. Third-person follow camera, articulated low-poly models with PBR
+browser, structured as a Japanese-inspired village hub — **Aokaze Village** —
+with quest boards, a canteen, a smithy and Buddy Plaza. Third-person follow camera, articulated low-poly models with PBR
 materials, dynamic shadows, fog, particles and per-hunt lighting moods —
 built with [Three.js](https://threejs.org/) loaded from a pinned CDN
 (`three@0.160.0` via jsDelivr, import map). **This version needs an internet
 connection and WebGL**; if either is missing, the game shows a clear fallback
 message instead of a blank screen. No build step and no external art assets —
 every model is built from primitives in code, terrain textures are procedural,
-and sound is WebAudio. All monsters, weapons and names are original; this is
-not affiliated with any existing game franchise. (Repo/folder name unchanged
+and sound is WebAudio. All monsters, weapons, village, buddies and names are
+original; the structure takes style reference from the monster-hunting genre
+(village hub, wirebug-style silkbind, rideable buddies, endemic buff birds,
+monster riding) without copying any existing game's assets, monster designs,
+names, music or quest text. Not affiliated with any existing franchise. (Repo/folder name unchanged
 from its 8-bit origins; saves carry over — same localStorage key.)
 
-## The hunts
+## The quests
 
-Clear all eight hunts to win:
+**Village Quests 1–4** (8:00 timer) then **Hub Quests 5–8** (10:00 timer),
+each with a **3-faint limit** — faint twice and your buddies cart you back;
+the third faint (or an expired timer) fails the quest. Clear all eight to win:
 
 1. **Bristleback**, the Charging Boar — telegraphed charge, long recovery.
 2. **Venomloom**, the Web Spider — venom pools, slowing webs, lunges; keeps its distance.
@@ -34,6 +40,36 @@ Clear all eight hunts to win:
 Red (or blue, for lightning) indicators telegraph every big attack — dodge-roll
 through them: your roll has i-frames. Carve loot after each hunt and spend
 materials on blade, bow, armor and element upgrades.
+
+## v0.6 — Aokaze Village (Rise-style structure, original implementation)
+
+- **Village hub menu**: Quest Board (Village/Hub quest cards with stars,
+  timer, faint limit and rewards), Canteen (dango skewer meal buffs),
+  Smithy (weapon/element choice + all upgrade tracks), Buddy Plaza
+  (hunter/Miso/Sora customization) and Hunter Record — tabbed, phone-friendly,
+  with a vermilion village gate and stone lanterns in the 3D arena.
+- **Wirebug silkbind**: 2 charges with independent 6s cooldowns (HUD pips).
+  `C`/SILK zips in your move direction — or **wirefalls** out of a knockdown
+  from a big hit. `V`/SILK ATK is a weapon silkbind: blade lunging slash,
+  bow aerial volley shot. A glowing wirebug orb and silk thread render in 3D.
+- **Sora, the rideable dog buddy**, hunts beside Miso the cat: bites the
+  monster, and `G`/MOUNT mounts Sora for 1.68× arena speed (attacking or a
+  big hit hops you off). Detailed saddled model, 5 fur colors.
+- **Spiribirds**: glowing endemic birds (verdant/amber/crimson/tangerine)
+  grant temporary +max HP / +max stamina / +5% attack / −5% damage taken,
+  stacking to 5 per type per quest, respawning around the arena.
+- **Monster riding**: silkbind hits, part breaks, flash bombs and heavy hits
+  build the ride gauge. When it fills the monster glows rideable — mount it,
+  steer it around, strike with ATK, then slam with `G`/MOUNT for big damage
+  and a 4s topple.
+- **Quest structure & UI**: Village/Hub quest cards, quest timer + faint
+  counter on the HUD, quest-complete rewards breakdown (base / capture /
+  part breaks / faint penalty / materials), radial item wheel (`F`/ITEMS,
+  tap or 1–4), minimap (hunter, monster, buddies, spiribirds), contextual
+  prompts, and an indigo/vermilion/washi Japanese-inspired palette.
+- **Save compatibility**: same localStorage key; Sora's fur, monster rides,
+  spiribirds gathered and lifetime faints are new fields that default on
+  old saves.
 
 ## v0.5 — more levels, more character details, more world details
 
@@ -131,14 +167,19 @@ and an 8-tier element track (fire / ice / thunder, switchable for free).
 | Heavy / charged shot | `K` (hold with bow, release to loose) | `HVY` (hold/release) |
 | Dodge roll (i-frames) | `L` or Space | `ROLL` |
 | Use selected item | `E` | Item button (shows name + count) |
-| Cycle item | `F` (or `1`–`4` to pick directly) | `NEXT` |
+| Item wheel | `F` (or `1`–`4` to pick directly) | `ITEMS` (tap wheel) |
 | Potion (direct) | `H` | — (cycle to it) |
+| Wirebug zip / wirefall | `C` | `SILK` |
+| Silkbind attack | `V` | `SILK ATK` |
+| Mount Sora / ride monster / slam | `G` | `MOUNT` |
 | Swap blade/bow | `Q` | `WPN` |
 | Pause | `P` / Esc | `II` (header) |
 
 Stamina pays for attacks, rolls and charged shots, and refills after a short
-delay. Per hunt you carry 3 potions, 2 flash bombs, 2 capture kits and a
+delay. Per quest you carry 3 potions, 2 flash bombs, 2 capture kits and a
 whetstone (unlimited, but sharpening leaves you slow and vulnerable).
+Wirebug charges (2) pay for zips, wirefalls and silkbind attacks and recharge
+independently. Big hits knock you down — wirefall fast or get up slowly.
 
 ## Run locally
 
@@ -165,8 +206,8 @@ redeploys after running the smoke tests.)
 ## Saving
 
 Progress (best score, unlocked hunt, hunts cleared, captures, part breaks,
-materials, weapon choice and tiers, armor tier, element choice and tier,
-character customization, mute) is stored in
+monster rides, spiribirds, faints, materials, weapon choice and tiers, armor
+tier, element choice and tier, character/buddy customization, mute) is stored in
 `localStorage` in the player's
 browser. Note: the Muse Space version of this game saves server-side
 instead, so progress does not carry between the two versions.
@@ -186,24 +227,31 @@ tests/smoke.mjs             Node smoke tests for the logic module
 node tests/smoke.mjs
 ```
 
-44 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
+52 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
 damage, stamina spend/regen, dodge i-frames, potions, loot, upgrade costs,
 score, win/lose/enrage thresholds, swing arcs, 8-hunt progression, save
 validation, the v0.3 systems (elemental bonus, part breaks, capture window,
 meal buffs, sharpness falloff, flash stun, companion heal), and v0.5
 (new-monster weaknesses/loot, late-game tiers, Ashlord two-phase enrage,
 capture/part-breaks on new monsters, hazard zones, customization options
-and save migration). All passing at time of writing (Node 24).
+and save migration), and v0.6 (quest ranks/timer, 3-faint limit, reward
+breakdown, wirebug charges/cooldowns/wirefall, silkbind damage, dog mount
+speed, spiribird stacking/caps, ride gauge/slam). All passing at time of
+writing (Node 24).
 
 ## Verification status (honest)
 
-- ✅ Logic smoke tests pass (44/44); JS syntax-checked (including the inline
-  module with its CDN import); page + module serve with HTTP 200; the pinned
+- ✅ Logic smoke tests pass (52/52); JS syntax-checked (including the inline
+  module with its CDN import); DOM id / duplicate-id / import-export
+  cross-checks clean; page + module serve with HTTP 200; the pinned
   Three.js CDN URL verified reachable; all 3D model/environment builders
   executed headlessly in Node against the real Three.js module (hunter
-  46–50 meshes by hairstyle, Miso 32, boar 33, spider 44, wyvern/Ashlord 59,
-  serpent/Duneveil 41, mammoth 38, crocodile 71; all four new biome prop
-  groups + ambient particles build cleanly).
+  46–50 meshes by hairstyle, Miso 32, Sora 32 in every fur color, spiribirds
+  6 each, boar 33, spider 44, wyvern/Ashlord 59, serpent/Duneveil 41,
+  mammoth 38, crocodile 71; village gate/lanterns, all biome prop groups +
+  ambient particles build cleanly). Two pre-existing runtime bugs found and
+  fixed along the way (undefined `flash` in monster sync, undefined `t` in
+  3D init).
 - ⚠️ No visual playthrough yet: this environment has no browser, so camera
   framing, model proportions/animation, lighting and — most importantly —
   real-iPhone frame rate, simultaneous joystick+button multi-touch and
@@ -216,8 +264,9 @@ and save migration). All passing at time of writing (Node 24).
 - [x] v0.3 — companion cat, part breaks, capture, pre-hunt meals, sharpness + whetstone, elemental weaknesses + element upgrades, flash bombs, item cycle
 - [x] v0.4 — realistic 3D update: Three.js third-person arena, articulated models, shadows/fog/particles, modern UI (CDN + WebGL required)
 - [x] v0.5 — 8 hunts / 8 biomes (Frosthorn, Mirejaw, Duneveil, Ashlord elder-dragon boss), character customization + hunter record, per-biome props/ambient particles, 8-tier gear
-- [ ] v0.6 — balance pass from playtesting; village hub screen, weapon/armor crafting tree view
-- [ ] v0.7 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
+- [x] v0.6 — Aokaze Village hub (Quest Board/Canteen/Smithy/Buddy Plaza/Record), wirebug silkbind + wirefall, rideable dog buddy Sora, spiribirds, monster riding, Village/Hub quests with 3-faint limit + timer + rewards breakdown, item wheel + minimap
+- [ ] v0.7 — balance pass from playtesting; weapon/armor crafting tree view
+- [ ] v0.8 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
 - [ ] Later — co-op hunt, daily hunt modifier, leaderboard
 
 ## License

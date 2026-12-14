@@ -3,22 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Monster Hunter 3D</title>
-<meta name="description" content="Original realistic-styled 3D arena monster hunter. Eight hunts across eight biomes, blade or bow, companion cat, part breaks, captures, character customization, loot and upgrades.">
+<title>Monster Hunter 3D — Aokaze Village</title>
+<meta name="description" content="Original realistic-styled 3D arena monster hunter in Aokaze Village. Eight quests, wirebug silkbind, rideable dog and cat buddies, spiribirds, monster riding, part breaks, captures and customization.">
 <style>
   :root{
-    --ink:#f5f1e6; --muted:#c9c2ae; --accent:#e8b34b; --accent2:#ff7a3c;
-    --hp:#6fce62; --stam:#f2c94c; --danger:#e5484d; --sharp:#7fd4ff;
-    --glass:rgba(18,20,16,.62); --glass2:rgba(28,30,24,.78); --line:rgba(245,241,230,.22);
+    --ink:#f7f0dd; --muted:#d8cbb2; --accent:#e8b34b; --accent2:#d94f30;
+    --indigo:#26355c; --vermilion:#c8402a; --washi:#f3e9d2; --pine:#2e5c46;
+    --hp:#6fce62; --stam:#f2c94c; --danger:#e5484d; --sharp:#7fd4ff; --silk:#bfe9ff;
+    --glass:rgba(22,26,44,.66); --glass2:rgba(30,34,54,.82); --line:rgba(247,240,221,.26);
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;color:var(--ink);
-    font-family:ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    background:linear-gradient(180deg,#0d1410,#1a241a 55%,#0d100c); overscroll-behavior:none}
+    font-family:"Hiragino Sans","Noto Sans",ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:linear-gradient(180deg,#141c33,#24304f 48%,#3a2c28 82%,#171310); overscroll-behavior:none}
   body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   header{width:min(1100px,100%);padding:10px 14px 6px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-  h1{font-size:clamp(18px,3.4vw,28px);margin:0;letter-spacing:.14em;text-transform:uppercase;font-weight:800;
+  h1{font-family:Georgia,'Hiragino Mincho ProN','Noto Serif',serif;font-size:clamp(18px,3.4vw,28px);margin:0;letter-spacing:.14em;text-transform:uppercase;font-weight:800;
     text-shadow:0 2px 14px rgba(0,0,0,.6)}
   h1 .bit{color:var(--accent)}
   h1 small{display:block;font-size:10px;letter-spacing:.34em;color:var(--muted);font-weight:600;margin-top:2px}
@@ -62,7 +63,7 @@
     gap:12px;text-align:center;padding:18px;overflow-y:auto;
     background:linear-gradient(180deg,rgba(8,12,10,.42),rgba(8,12,10,.78))}
   .overlay[hidden]{display:none}
-  .overlay h2{margin:0;font-size:clamp(22px,5vw,40px);text-transform:uppercase;letter-spacing:.16em;font-weight:800;
+  .overlay h2{font-family:Georgia,'Hiragino Mincho ProN','Noto Serif',serif;margin:0;font-size:clamp(22px,5vw,40px);text-transform:uppercase;letter-spacing:.16em;font-weight:800;
     text-shadow:0 3px 18px rgba(0,0,0,.7)}
   .overlay p{margin:0;color:var(--muted);max-width:620px;line-height:1.55;font-size:14px;text-shadow:0 1px 6px #000}
   .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -99,6 +100,40 @@
   #statsPanel{font-size:13px;color:var(--muted);line-height:1.7}
   #statsPanel b{color:var(--ink)}
   .hunt-btn{min-width:132px}
+  #menu{justify-content:flex-start}
+  .hub-nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;position:sticky;top:0;z-index:3;
+    background:linear-gradient(180deg,rgba(20,26,46,.92),rgba(20,26,46,.72));padding:6px;border-radius:14px;border:1px solid var(--line)}
+  .hub-tab{min-height:40px;padding:8px 12px;border-radius:99px;font-size:12.5px;background:rgba(38,53,92,.75)}
+  .hub-tab.sel{background:linear-gradient(180deg,#e0563a,#b83a24);color:#fff7e8;border-color:#ffb59d}
+  .hub-panel{display:none;flex-direction:column;gap:12px;align-items:center;width:100%}
+  .hub-panel.active{display:flex}
+  .hub-panel h3{margin:2px 0 0;font-family:Georgia,serif;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);font-size:15px}
+  .quest-group{width:min(760px,100%);text-align:left}
+  .quest-group>h4{margin:4px 0 8px;letter-spacing:.18em;text-transform:uppercase;color:var(--washi);font-size:12px}
+  .quest-group .row{justify-content:flex-start}
+  .hunt-btn{border-left:5px solid var(--vermilion);background:linear-gradient(160deg,rgba(52,64,102,.94),rgba(28,34,54,.96))}
+  .hunt-btn .stars{color:var(--accent);letter-spacing:.12em}
+  #minimap{position:absolute;top:10px;right:10px;width:132px;height:76px;border:1px solid var(--line);
+    border-radius:12px;background:rgba(16,22,38,.68);backdrop-filter:blur(6px);pointer-events:none;z-index:4}
+  #prompt{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);z-index:4;pointer-events:none;
+    background:rgba(20,26,46,.82);border:1px solid var(--accent);border-radius:99px;padding:8px 16px;
+    font-size:13px;font-weight:800;letter-spacing:.05em;text-align:center;max-width:92%}
+  #prompt[hidden]{display:none}
+  #itemWheel{position:absolute;left:50%;top:50%;width:190px;height:190px;transform:translate(-50%,-50%);z-index:6}
+  #itemWheel[hidden]{display:none}
+  #itemWheel button{position:absolute;width:74px;height:54px;border-radius:16px;padding:4px;font-size:11px;
+    background:radial-gradient(circle at 35% 30%,rgba(70,84,128,.96),rgba(28,34,54,.97))}
+  #itemWheel button.sel{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+  #itemWheel .wheel-c{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;
+    font-weight:800;letter-spacing:.08em;background:rgba(20,26,46,.9);border:1px solid var(--line)}
+  .silk-pips{letter-spacing:.22em;color:var(--silk);font-size:15px}
+  .rewards{text-align:left;line-height:1.75;font-size:13.5px;color:var(--muted)}
+  .rewards b{color:var(--ink);float:right;margin-left:24px}
+  .btns{grid-template-columns:repeat(3,58px)}
+  .btns button{width:58px;height:58px;font-size:11.5px}
+  @media (max-width:560px){ #minimap{width:104px;height:60px} .btns{grid-template-columns:repeat(3,54px)}
+    .btns button{width:54px;height:54px} #stick{width:112px;height:112px} }
   @media (min-width:820px) and (hover:hover){ #touch{display:none} }
   @media (prefers-reduced-motion:reduce){ .bar>i{transition:none} }
 </style>
@@ -108,15 +143,20 @@
 </head>
 <body>
 <header>
-  <h1><span class="bit">Monster Hunter</span> 3D<small>Realistic arena hunts</small></h1>
+  <h1><span class="bit">Monster Hunter</span> 3D<small>Aokaze Village · silk &amp; dango</small></h1>
   <div class="hud" aria-label="Health and stamina">
     <div class="bar-row"><span class="lbl">HP</span><div class="bar"><i id="hpFill"></i></div><span id="hpText">100</span></div>
     <div class="bar-row"><span class="lbl">STAM</span><div class="bar"><i id="stamFill"></i></div><span id="stamText">100</span></div>
     <div class="bar-row"><span class="lbl">SHRP</span><div class="bar"><i id="sharpFill"></i></div><span id="sharpText">sharp</span></div>
     <div class="bar-row"><span class="lbl" id="monLbl">FOE</span><div class="bar"><i id="monFill"></i></div><span id="monText">—</span></div>
+    <div class="bar-row"><span class="lbl">SILK</span><span class="silk-pips" id="silkPips" aria-label="Wirebug charges">●●</span><span id="silkText">wirebug ready</span>
+      <span class="lbl" style="width:auto">RIDE</span><div class="bar"><i id="rideFill" style="background:linear-gradient(90deg,#7a5ea7,#c9a7ff);width:0%"></i></div></div>
   </div>
   <div class="meta">
+    <span>Quest <b id="questText">—</b></span>
     <span>Time <b id="timeText">0:00</b></span>
+    <span>Faints <b id="faintText">0/3</b></span>
+    <span>Birds <b id="birdText">—</b></span>
     <span>Score <b id="scoreText">0</b></span>
     <span>Best <b id="bestText">0</b></span>
     <span>Materials <b id="matText">0</b></span>
@@ -132,35 +172,79 @@
     <div id="floaters"></div>
     <div id="chargeWrap" hidden><span id="chargeLabel">CHARGE</span><div id="chargeBar"><div id="chargeFill"></div></div></div>
     <div id="banner" hidden></div>
+    <canvas id="minimap" width="264" height="152" aria-label="Minimap"></canvas>
+    <div id="prompt" hidden></div>
+    <div id="itemWheel" hidden aria-label="Item wheel"></div>
     <div id="glFallback">
       <h2>Loading 3D…</h2>
       <p id="glFallbackText">Fetching the Three.js engine from CDN. This version needs an internet connection and WebGL.</p>
     </div>
 
     <section class="overlay" id="menu">
-      <h2>Choose your hunt</h2>
-      <p>Eight monsters across eight biomes — meadow to volcanic elder dragon. Blade up close, or bow
-         from range. Dodge through red telegraphs, break parts, capture limping monsters, carve loot,
-         upgrade gear. Your cat Miso hunts beside you. Clear all eight hunts to win.</p>
-      <div class="row" role="group" aria-label="Weapon">
-        <button id="wpnBlade">Blade</button>
-        <button id="wpnBow">Bow</button>
+      <h2>Aokaze Village</h2>
+      <p>Wind, silk and dango beneath the pine ridge. Take a quest from the board, eat at the
+         canteen, forge at the smithy, and visit Miso &amp; Sora at Buddy Plaza. Village Quests
+         1–4, then Hub Quests 5–8 — clear all eight to win.</p>
+      <nav class="hub-nav" aria-label="Village areas">
+        <button class="hub-tab sel" data-hub="quest">Quest Board</button>
+        <button class="hub-tab" data-hub="canteen">Canteen</button>
+        <button class="hub-tab" data-hub="smithy">Smithy</button>
+        <button class="hub-tab" data-hub="buddy">Buddy Plaza</button>
+        <button class="hub-tab" data-hub="record">Hunter Record</button>
+      </nav>
+
+      <div class="hub-panel active" id="hub-quest">
+        <h3>Quest Board</h3>
+        <div class="row" role="group" aria-label="Weapon">
+          <button id="wpnBlade">Blade</button>
+          <button id="wpnBow">Bow</button>
+        </div>
+        <p id="gearText" style="font-size:12.5px"></p>
+        <div id="huntRow" style="display:flex;flex-direction:column;gap:12px;align-items:center;width:100%"></div>
+        <p style="font-size:12.5px">3-faint limit · quest timer on the HUD · spiribirds, wirebug silkbind
+           and monster riding await in the arena.</p>
       </div>
-      <div class="row" id="mealRow" role="group" aria-label="Pre-hunt meal"></div>
-      <div class="row" id="elemRow" role="group" aria-label="Weapon element"></div>
-      <p id="gearText" style="font-size:12.5px"></p>
-      <div class="panel"><h3>Hunter &amp; Miso — tap to change look</h3>
-        <div class="row" id="lookRow" role="group" aria-label="Character customization"></div>
+
+      <div class="hub-panel" id="hub-canteen">
+        <h3>Canteen — dango skewers</h3>
+        <p>One skewer set per quest. The canteen keeper insists: never hunt hungry.</p>
+        <div class="row" id="mealRow" role="group" aria-label="Canteen dango meal"></div>
       </div>
-      <div class="panel" id="statsPanel" aria-label="Hunter record"></div>
-      <div class="row" id="huntRow"></div>
-      <p style="font-size:12.5px">WASD/arrows move · J attack · K heavy (hold with bow to charge) ·
-         L roll · E use item · F cycle item (potion/flash/capture/whetstone) · Q swap weapon · P pause</p>
+
+      <div class="hub-panel" id="hub-smithy">
+        <h3>Smithy</h3>
+        <p id="smithyGearText" style="font-size:12.5px"></p>
+        <div class="row" id="elemRow" role="group" aria-label="Weapon element"></div>
+        <div class="row">
+          <button id="upBladeHub"></button>
+          <button id="upBowHub"></button>
+          <button id="upArmorHub"></button>
+          <button id="upElementHub"></button>
+        </div>
+      </div>
+
+      <div class="hub-panel" id="hub-buddy">
+        <h3>Buddy Plaza</h3>
+        <p>Miso the cat pokes and heals. Sora the dog can be ridden for speed — mount with
+           <b>G</b> / MOUNT. Tap to change looks (yours included).</p>
+        <div class="panel"><h3>Hunter, Miso &amp; Sora — tap to change look</h3>
+          <div class="row" id="lookRow" role="group" aria-label="Character customization"></div>
+        </div>
+      </div>
+
+      <div class="hub-panel" id="hub-record">
+        <h3>Hunter Record</h3>
+        <div class="panel" id="statsPanel" aria-label="Hunter record"></div>
+      </div>
+
+      <p style="font-size:12.5px">WASD move · J attack · K heavy · L roll · C wirebug zip / wirefall ·
+         V silkbind attack · G mount Sora / ride monster · E item · F item wheel · Q swap · P pause</p>
     </section>
 
     <section class="overlay" id="loot" hidden>
-      <h2 id="lootTitle">Hunt cleared!</h2>
+      <h2 id="lootTitle">Quest complete!</h2>
       <p id="lootText"></p>
+      <div class="panel rewards" id="rewardsPanel" aria-label="Quest rewards breakdown"></div>
       <div class="row" role="group" aria-label="Weapon">
         <button id="lootBlade">Blade</button>
         <button id="lootBow">Bow</button>
@@ -175,7 +259,7 @@
       <div class="row" id="lootElemRow" role="group" aria-label="Weapon element"></div>
       <div class="row">
         <button class="primary" id="nextBtn">Next hunt</button>
-        <button id="lootMenuBtn">Menu</button>
+        <button id="lootMenuBtn">Return to village</button>
       </div>
     </section>
 
@@ -184,7 +268,7 @@
       <p id="endText"></p>
       <div class="row">
         <button class="primary" id="retryBtn">Hunt again</button>
-        <button id="endMenuBtn">Menu</button>
+        <button id="endMenuBtn">Return to village</button>
       </div>
     </section>
 
@@ -192,7 +276,7 @@
       <h2>Paused</h2>
       <div class="row">
         <button class="primary" id="resumeBtn">Resume</button>
-        <button id="pauseMenuBtn">Menu</button>
+        <button id="pauseMenuBtn">Return to village</button>
       </div>
     </section>
   </div>
@@ -202,7 +286,10 @@
   <div id="stick" aria-label="Move joystick"><div id="nub"></div></div>
   <div class="btns">
     <button id="btnWpn" aria-label="Swap weapon">WPN</button>
-    <button id="btnCycle" aria-label="Cycle item">NEXT</button>
+    <button id="btnCycle" aria-label="Item wheel">ITEMS</button>
+    <button id="btnMount" aria-label="Mount dog or ride monster">MOUNT</button>
+    <button id="btnSilk" aria-label="Wirebug zip or wirefall">SILK</button>
+    <button id="btnSilkAtk" aria-label="Silkbind attack">SILK ATK</button>
     <button id="btnRoll" aria-label="Dodge roll">ROLL</button>
     <button id="btnHvy" aria-label="Heavy attack, hold to charge bow">HVY</button>
     <button id="btnAtk" aria-label="Attack">ATK</button>
@@ -211,11 +298,14 @@
 </div>
 
 <footer>
-  <b>Controls:</b> WASD / arrows move · <b>J</b> attack · <b>K</b> heavy (with the bow, hold K / HVY to charge, release to loose) ·
-  <b>L</b> dodge roll (i-frames) · <b>E</b> use item · <b>F</b> cycle item (potion / flash bomb / capture kit / whetstone) ·
-  <b>H</b> potion · <b>Q</b> swap blade/bow · <b>P</b> pause.
-  Touch: left joystick + ATK / HVY / ROLL / ITEM / NEXT. Hit head/tail to break parts; capture monsters
-  once they limp (under 15% HP); sharpen before your weapon goes blunt. Progress saves in this browser (localStorage).
+  <b>Controls:</b> WASD / arrows move · <b>J</b> attack · <b>K</b> heavy (bow: hold to charge) ·
+  <b>L</b> dodge roll (i-frames) · <b>C</b> wirebug zip / wirefall recovery · <b>V</b> silkbind attack
+  (blade lunge / bow aerial shot) · <b>G</b> mount Sora, or ride a glowing monster then <b>G</b> again
+  for the slam · <b>E</b> use item · <b>F</b> item wheel (<b>1–4</b> pick) · <b>H</b> potion ·
+  <b>Q</b> swap blade/bow · <b>P</b> pause.
+  Touch: joystick + ATK / HVY / ROLL / SILK / SILK ATK / MOUNT / ITEM.
+  Gather glowing spiribirds for temporary buffs; silkbind and part breaks build the ride gauge.
+  3 faints or an expired quest timer fails the quest. Progress saves in this browser (localStorage).
   The 3D engine (Three.js) loads from a CDN, so this version needs internet + WebGL.
 </footer>
 
@@ -231,7 +321,11 @@ import {
   depleteSharpness, FLASH_BOMBS_PER_HUNT, CAPTURE_KITS_PER_HUNT, flashStunDuration,
   COMPANION, shouldCompanionHeal, enragePhase, zoneSlowFactor, zoneTickDamage,
   HAIR_STYLES, HAIR_COLORS, ARMOR_COLORS, SCARF_COLORS, MISO_FURS,
-  lookOption, nextLookOption,
+  lookOption, nextLookOption, VILLAGE, FAINT_LIMIT, questInfo, questTimeRemaining,
+  isQuestTimedOut, faintOutcome, questRewardBreakdown, WIREBUG, createWirebugState,
+  spendWirebug, tickWirebug, wirebugNextCooldown, canWirefall, silkbindDamage,
+  DOG, mountedSpeed, SPIRIBIRDS, spiribirdBuff, collectSpiribird,
+  RIDE, addRideGauge, isRideable, rideSlamDamage,
 } from './game-logic.js';
 
 const W = 960, H = 540;
@@ -288,6 +382,10 @@ const sfx = {
   flash: () => beep(1900, .2, 'sawtooth', .06, -1500),
   capture: () => [659, 784, 988, 1319].forEach((f, i) => setTimeout(() => beep(f, .15, 'triangle', .06), i * 110)),
   sharpen: () => { beep(1400, .08, 'square', .03, -500); setTimeout(() => beep(1600, .08, 'square', .03, -500), 160); },
+  silk: () => beep(1250, .14, 'triangle', .05, 700),
+  bark: () => { beep(300, .07, 'square', .06, -120); setTimeout(() => beep(340, .07, 'square', .06, -120), 90); },
+  bird: () => [1046, 1318, 1568].forEach((f, i) => setTimeout(() => beep(f, .1, 'triangle', .045), i * 70)),
+  slam: () => beep(70, .45, 'sawtooth', .1, -30),
 };
 
 // ---------- game state ----------
@@ -303,7 +401,9 @@ const ARENAS = [
 ];
 let mode = 'menu'; // menu | hunt | loot | end | pause
 let huntIndex = 0, runScore = 0, huntTime = 0, shake = 0, bannerT = 0;
-let hunter, monster, companion, arrows, shots, telegraphs, zones, strikes, particles, floaters;
+let hunter, monster, companion, dog, arrows, shots, telegraphs, zones, strikes, particles, floaters;
+let wirebug = createWirebugState(), spiribirds = [], birdCounts = {}, rideGauge = 0;
+let riding = null, faintsThisQuest = 0, questPartBreaks = 0, itemWheelT = 0;
 let selectedMeal = 'hp';
 const ITEM_DEFS = [
   { id: 'potion', label: 'Potion', short: 'POT' },
@@ -322,7 +422,10 @@ function startHunt(i) {
   huntIndex = i; huntTime = 0; shake = 0;
   const def = MONSTERS[i];
   const buff = mealBuff(selectedMeal);
-  hunter = { x: W/2, y: H - 110, vx: 0, vy: 0, angle: -Math.PI/2,
+  wirebug = createWirebugState(); birdCounts = {}; rideGauge = 0; riding = null;
+  faintsThisQuest = 0; questPartBreaks = 0;
+  hunter = { x: W/2, y: H - 110, vx: 0, vy: 0, angle: -Math.PI/2, mounted: false,
+    knockdownT: -1, zipT: 0, zipDx: 0, zipDy: -1, silkT: 0,
     maxHp: HUNTER.maxHp + buff.maxHpBonus, maxStamina: HUNTER.maxStamina + buff.staminaBonus,
     attackMul: buff.attackMul, sharpness: SHARPNESS.max, sharpening: 0,
     items: { potion: HUNTER.potionsPerHunt, flash: FLASH_BOMBS_PER_HUNT, capture: CAPTURE_KITS_PER_HUNT, whetstone: Infinity },
@@ -330,6 +433,8 @@ function startHunt(i) {
     charging: false, charge: 0, walkT: 0 };
   hunter.hp = hunter.maxHp; hunter.stamina = hunter.maxStamina;
   companion = { x: W/2 - 56, y: H - 84, angle: -Math.PI/2, atkCd: 1.2, healCd: 6, walkT: 0, pokeT: 0 };
+  dog = { x: W/2 + 62, y: H - 80, angle: -Math.PI/2, atkCd: 2, walkT: 0, pokeT: 0 };
+  spawnSpiribirds();
   monster = { def, x: W/2, y: 150, vx: 0, vy: 0, hp: def.hp, maxHp: def.hp,
     state: 'stalk', t: 0, cd: 1.6, angle: Math.PI/2, flash: 0, enraged: false,
     tx: 0, ty: 0, seed: Math.random() * 10, captured: false, stunDur: 0,
@@ -337,7 +442,8 @@ function startHunt(i) {
              tail: { hp: partMaxHp(def.hp, 'tail'), broken: false } } };
   arrows = []; shots = []; telegraphs = []; zones = []; strikes = []; particles = []; floaters = [];
   mode = 'hunt'; showOnly(null);
-  banner(`${def.name}`, `${def.title} — Hunt ${i + 1} of ${MONSTERS.length} · Weak to ${def.weakness} · ${MEALS.find(m => m.id === selectedMeal).name}`);
+  const q = questInfo(i);
+  banner(`${def.name}`, `${q.board} ${q.stars} — ${def.title} · Weak to ${def.weakness} · ${MEALS.find(m => m.id === selectedMeal).name} · ${FAINT_LIMIT} faints`);
   sfx.roar(); updateHud();
 }
 
@@ -349,7 +455,18 @@ function showOnly(id) {
   for (const o of ['menu', 'loot', 'end', 'pause']) $(o).hidden = o !== id;
   if (id === 'menu') refreshMenu();
 }
-function toMenu() { mode = 'menu'; showOnly('menu'); updateHud(); }
+function toMenu() { mode = 'menu'; riding = null; showOnly('menu'); updateHud(); }
+function spawnSpiribirds() {
+  spiribirds = [];
+  const spots = [[120,120],[840,110],[150,430],[820,430],[480,90],[90,270],[870,270],[480,470]];
+  spots.forEach(([x, y], i) => spiribirds.push({
+    x, y, kind: SPIRIBIRDS[i % SPIRIBIRDS.length].id, t: Math.random() * 6, respawnT: 0 }));
+}
+function setPrompt(text) {
+  const el = $('prompt');
+  if (!text) { el.hidden = true; return; }
+  el.textContent = text; el.hidden = false;
+}
 
 // ---------- combat helpers ----------
 function floater(x, y, text, color = '#ffd166') { floaters.push({ x, y, text, color, t: 0 }); }
@@ -358,9 +475,15 @@ function burst(x, y, color, n = 10, speed = 130) {
     particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: .45, color }); }
 }
 function hurtHunter(raw, kx = 0, ky = 0) {
-  if (mode !== 'hunt' || hunter.hurtCd > 0) return;
-  if (isInvulnerable(hunter.rollT)) { floater(hunter.x, hunter.y - 30, 'DODGED!', '#7fd4ff'); return; }
-  const dmg = monsterDamage(raw, save.armorTier);
+  if (mode !== 'hunt' || hunter.hurtCd > 0 || riding) return;
+  if (isInvulnerable(hunter.rollT) || hunter.zipT > 0) { floater(hunter.x, hunter.y - 30, 'DODGED!', '#7fd4ff'); return; }
+  const dmg = Math.max(1, Math.round(monsterDamage(raw, save.armorTier) *
+    spiribirdBuff(birdCounts).damageTakenMul));
+  if (hunter.mounted) { hunter.mounted = false; floater(hunter.x, hunter.y - 44, 'Knocked off Sora!', '#ffd166'); }
+  if (raw >= 22 && hunter.knockdownT < 0) { // big hit: knockdown, wirefall window opens
+    hunter.knockdownT = 0;
+    floater(hunter.x, hunter.y - 52, 'KNOCKED DOWN — C / SILK to wirefall!', '#bfe9ff');
+  }
   hunter.hp -= dmg; hunter.hurtCd = 0.85; hunter.charging = false; hunter.charge = 0;
   hunter.x = clamp(hunter.x + kx, 24, W - 24); hunter.y = clamp(hunter.y + ky, 24, H - 24);
   shake = Math.max(shake, 6); burst(hunter.x, hunter.y, '#ef476f', 12); floater(hunter.x, hunter.y - 30, `-${dmg}`, '#ef476f');
@@ -377,7 +500,9 @@ function hurtMonster(dmg, x, y, opts = {}) {
       part.hp = r.hp;
       if (r.justBroken) {
         part.broken = true;
-        save.partBreaks++; persist();
+        save.partBreaks++; questPartBreaks++;
+        rideGauge = addRideGauge(rideGauge, 'partBreak');
+        persist();
         banner(`${zone.toUpperCase()} BROKEN!`, `Bonus loot secured${zone === 'tail' ? ' — tail attacks weakened' : ''}`);
         burst(x, y, '#ffe45e', 26, 230); shake = Math.max(shake, 5); sfx.breakPart();
       }
@@ -411,7 +536,16 @@ function aimAngle() { // gentle aim assist toward the monster
   return Math.abs(d) < 0.65 ? toMon : hunter.angle;
 }
 function attack(heavy, charge = 0) {
-  if (mode !== 'hunt' || hunter.atkCd > 0 || hunter.rollT >= 0 || hunter.sharpening > 0) return;
+  if (mode !== 'hunt') return;
+  if (riding) { // mounted light hits chip the monster; heavy/G slams
+    if (heavy) return rideSlam();
+    if (hunter.atkCd > 0) return;
+    hunter.atkCd = 0.45; hunter.swingT = 0.22;
+    hurtMonster(RIDE.lightHit, monster.x, monster.y - monster.def.radius * 0.5, { part: false });
+    floater(hunter.x, hunter.y - 54, 'Mounted strike!', '#c9a7ff'); sfx.hit(); updateHud(); return;
+  }
+  if (hunter.atkCd > 0 || hunter.rollT >= 0 || hunter.sharpening > 0 || hunter.knockdownT >= 0) return;
+  if (hunter.mounted) hunter.mounted = false; // attack from the saddle = hop off first
   const isBow = save.weaponType === 'bow';
   const cost = isBow ? (heavy ? HUNTER.bowChargeStamina : HUNTER.bowShotStamina)
                      : (heavy ? HUNTER.heavyStamina : HUNTER.lightStamina);
@@ -419,7 +553,7 @@ function attack(heavy, charge = 0) {
   hunter.atkCd = isBow ? (heavy ? 0.55 : 0.34) : (heavy ? 0.62 : 0.36);
   hunter.swingT = 0.22; hunter.swingHeavy = heavy;
   const dmg = Math.max(1, Math.round(calcDamage(save.weaponType, weaponTier(), heavy, charge) *
-    sharpnessMultiplier(hunter.sharpness) * hunter.attackMul)) +
+    sharpnessMultiplier(hunter.sharpness) * hunter.attackMul * spiribirdBuff(birdCounts).attackMul)) +
     elementalBonus(save.elementType, save.elementTier, monster.def.weakness);
   if (isBow) {
     const a = aimAngle(), sp = arrowSpeed(heavy ? charge : 0);
@@ -435,6 +569,7 @@ function attack(heavy, charge = 0) {
       hurtMonster(dmg, monster.x + Math.cos(ha) * monster.def.radius * 0.8,
         monster.y + Math.sin(ha) * monster.def.radius * 0.8);
       wearSharpness(heavy);
+      rideGauge = addRideGauge(rideGauge, heavy ? 'heavy' : 'light');
     }
   }
   updateHud();
@@ -449,7 +584,8 @@ function releaseCharge() {
   attack(true, c);
 }
 function roll() {
-  if (mode !== 'hunt' || hunter.rollT >= 0 || hunter.charging) return;
+  if (mode !== 'hunt' || hunter.rollT >= 0 || hunter.charging || hunter.knockdownT >= 0 || riding) return;
+  hunter.mounted = false;
   hunter.sharpening = 0; // rolling cancels sharpening — you stay vulnerable while whetting
   if (!trySpend(HUNTER.rollStamina)) { floater(hunter.x, hunter.y - 30, 'NO STAMINA', '#b8bdd6'); return; }
   const mv = moveVector();
@@ -459,7 +595,7 @@ function roll() {
   hunter.rollT = 0; sfx.roll();
 }
 function potion() {
-  if (mode !== 'hunt') return;
+  if (mode !== 'hunt' || riding) return;
   const r = usePotion(hunter.hp, hunter.maxHp, hunter.items.potion);
   if (!r.ok) return;
   hunter.hp = r.hp; hunter.items.potion = r.potions;
@@ -475,11 +611,27 @@ function wearSharpness(heavy) {
 function itemCount(id) { return hunter?.items?.[id] ?? 0; }
 function cycleItem() {
   selectedItem = (selectedItem + 1) % ITEM_DEFS.length;
-  if (hunter) floater(hunter.x, hunter.y - 36, ITEM_DEFS[selectedItem].label, '#b8bdd6');
+  showItemWheel();
   updateHud();
 }
+function showItemWheel() {
+  const wheel = $('itemWheel'); wheel.innerHTML = '';
+  const pos = [[58, 2], [114, 68], [58, 134], [2, 68]]; // top/right/bottom/left
+  ITEM_DEFS.forEach((item, i) => {
+    const b = document.createElement('button');
+    b.className = i === selectedItem ? 'sel' : '';
+    b.style.left = `${pos[i][0]}px`; b.style.top = `${pos[i][1]}px`;
+    const count = item.id === 'whetstone' ? '∞' : itemCount(item.id);
+    b.textContent = `${item.label} ×${count}`;
+    b.onclick = () => { selectedItem = i; showItemWheel(); updateHud(); };
+    wheel.appendChild(b);
+  });
+  const c = document.createElement('div'); c.className = 'wheel-c';
+  c.textContent = 'ITEM WHEEL'; wheel.appendChild(c);
+  wheel.hidden = false; itemWheelT = 2.2;
+}
 function useItem() {
-  if (mode !== 'hunt') return;
+  if (mode !== 'hunt' || riding) return;
   const id = ITEM_DEFS[selectedItem].id;
   if (id === 'potion') return potion();
   if (id === 'whetstone') {
@@ -494,7 +646,7 @@ function useItem() {
     const facing = Math.abs(normAngle(angleToHunter() - monster.angle)) < Math.PI / 2;
     monster.state = 'stunned'; monster.t = 0;
     monster.stunDur = flashStunDuration(facing, monster.enraged);
-    telegraphs = []; burst(monster.x, monster.y - 30, '#ffffff', 30, 280);
+    telegraphs = []; rideGauge = addRideGauge(rideGauge, 'flash'); burst(monster.x, monster.y - 30, '#ffffff', 30, 280);
     floater(monster.x, monster.y - monster.def.radius - 18, 'FLASH! Stunned', '#ffffff');
     sfx.flash(); updateHud(); return;
   }
@@ -510,6 +662,133 @@ function useItem() {
       floater(monster.x, monster.y - monster.def.radius - 18, 'Broke free! Wait until it limps', '#ef476f');
     }
     updateHud();
+  }
+}
+
+// ---------- v0.6: wirebug silkbind, dog mount, monster riding ----------
+function silkZip() { // C / SILK: zip dash, or wirefall out of knockdown
+  if (mode !== 'hunt' || riding) return;
+  const spent = spendWirebug(wirebug);
+  if (!spent) { floater(hunter.x, hunter.y - 36, 'No wirebug charge!', '#b8bdd6'); return; }
+  const wasDown = hunter.knockdownT >= 0;
+  if (wasDown && !canWirefall(hunter.knockdownT, wirebug.charges)) {
+    floater(hunter.x, hunter.y - 36, 'Too late to wirefall…', '#b8bdd6'); return;
+  }
+  wirebug = spent;
+  hunter.knockdownT = -1; hunter.hurtCd = Math.max(hunter.hurtCd, 0.45);
+  const mv = moveVector(), len = Math.hypot(mv.x, mv.y);
+  hunter.zipDx = len > 0.1 ? mv.x / len : Math.cos(hunter.angle);
+  hunter.zipDy = len > 0.1 ? mv.y / len : Math.sin(hunter.angle);
+  hunter.zipT = WIREBUG.zipDuration; hunter.charging = false; hunter.charge = 0;
+  burst(hunter.x, hunter.y, '#bfe9ff', 14, 160); sfx.silk();
+  floater(hunter.x, hunter.y - 40, wasDown ? 'WIREFALL!' : 'Silkbind zip!', '#bfe9ff');
+  updateHud();
+}
+function silkbindAttack() { // V / SILK ATK
+  if (mode !== 'hunt' || riding || hunter.knockdownT >= 0 || hunter.atkCd > 0) return;
+  const spent = spendWirebug(wirebug);
+  if (!spent) { floater(hunter.x, hunter.y - 36, 'No wirebug charge!', '#b8bdd6'); return; }
+  wirebug = spent; hunter.mounted = false;
+  hunter.atkCd = 0.7; hunter.swingT = 0.3; hunter.swingHeavy = true; hunter.silkT = 0.45;
+  const isBow = save.weaponType === 'bow';
+  const dmg = Math.round(silkbindDamage(save.weaponType, weaponTier()) *
+    sharpnessMultiplier(hunter.sharpness) * hunter.attackMul *
+    spiribirdBuff(birdCounts).attackMul) +
+    elementalBonus(save.elementType, save.elementTier, monster.def.weakness);
+  const a = aimAngle(); hunter.angle = a;
+  if (isBow) { // aerial volley: leap back, loose a piercing silk arrow
+    hunter.zipDx = -Math.cos(a); hunter.zipDy = -Math.sin(a); hunter.zipT = 0.3;
+    arrows.push({ x: hunter.x, y: hunter.y, vx: Math.cos(a) * 760, vy: Math.sin(a) * 760,
+      dmg, t: 0, heavy: true, charged: true, silk: true });
+    floater(hunter.x, hunter.y - 44, 'Silkbind aerial shot!', '#bfe9ff'); sfx.charged();
+  } else { // lunging slash: zip to the monster and cut
+    const d = distToHunter();
+    if (d > monster.def.radius + 46) {
+      hunter.x = clamp(monster.x - Math.cos(a) * (monster.def.radius + 40), 22, W - 22);
+      hunter.y = clamp(monster.y - Math.sin(a) * (monster.def.radius + 40), 22, H - 22);
+    }
+    const ha = Math.atan2(hunter.y - monster.y, hunter.x - monster.x);
+    hurtMonster(dmg, monster.x + Math.cos(ha) * monster.def.radius * 0.8,
+      monster.y + Math.sin(ha) * monster.def.radius * 0.8);
+    wearSharpness(true);
+    floater(hunter.x, hunter.y - 44, 'Silkbind lunge!', '#bfe9ff'); sfx.swing();
+  }
+  rideGauge = addRideGauge(rideGauge, 'silkbind');
+  burst(hunter.x, hunter.y, '#bfe9ff', 16, 190); sfx.silk(); updateHud();
+}
+function mountToggle() { // G / MOUNT: ride monster if ready, else mount/dismount Sora
+  if (mode !== 'hunt') return;
+  if (riding) return rideSlam();
+  if (isRideable(rideGauge) && monster.hp > 0) {
+    if (distToHunter() > 300) { floater(hunter.x, hunter.y - 40, 'Get closer — monster is rideable!', '#c9a7ff'); return; }
+    riding = { t: RIDE.durationSec };
+    rideGauge = 0; hunter.mounted = false; hunter.knockdownT = -1;
+    monster.state = 'stunned'; monster.t = 0; monster.stunDur = RIDE.durationSec + 1; telegraphs = [];
+    save.rides++; persist();
+    banner('MONSTER RIDING!', 'Steer with movement · ATK strikes · G / MOUNT to slam');
+    burst(monster.x, monster.y, '#c9a7ff', 30, 240); sfx.roar(); updateHud(); return;
+  }
+  hunter.mounted = !hunter.mounted;
+  if (hunter.mounted) { dog.x = hunter.x; dog.y = hunter.y; sfx.bark();
+    floater(hunter.x, hunter.y - 44, `Riding ${DOG.name}!`, '#ffd166'); }
+  else floater(hunter.x, hunter.y - 44, `Dismounted ${DOG.name}`, '#b8bdd6');
+  updateHud();
+}
+function rideSlam() {
+  if (!riding) return;
+  riding = null;
+  const dmg = rideSlamDamage(huntIndex);
+  hurtMonster(dmg, monster.x, monster.y - monster.def.radius * 0.4, { part: false });
+  monster.state = 'stunned'; monster.t = 0; monster.stunDur = 4; telegraphs = [];
+  hunter.x = clamp(monster.x + 90, 22, W - 22); hunter.y = clamp(monster.y + 70, 22, H - 22);
+  hunter.hurtCd = Math.max(hunter.hurtCd, 0.8);
+  banner('SLAM!', `${monster.def.name} toppled — ${dmg} damage, free hits!`);
+  shake = Math.max(shake, 10); burst(monster.x, monster.y, '#c9a7ff', 42, 300); sfx.slam();
+  updateHud();
+}
+function updateDog(dt) {
+  if (!dog || monster.hp <= 0) return;
+  const d = dog;
+  d.atkCd -= dt; d.pokeT = Math.max(0, d.pokeT - dt);
+  if (hunter.mounted) { d.x = hunter.x; d.y = hunter.y; d.angle = hunter.angle; d.walkT += dt * 1.6; return; }
+  const dMon = Math.hypot(monster.x - hunter.x, monster.y - hunter.y);
+  let tx, ty;
+  if (dMon < 300 && d.atkCd < 0.8 && !riding) { tx = monster.x; ty = monster.y + monster.def.radius * 0.55; }
+  else { tx = hunter.x + Math.cos(hunter.angle) * 30 + 34; ty = hunter.y + Math.sin(hunter.angle) * 30 + 30; }
+  const dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy);
+  if (dist > 16) {
+    const sp = Math.min(360, 170 + dist * 1.8);
+    d.x = clamp(d.x + dx / dist * sp * dt, 20, W - 20);
+    d.y = clamp(d.y + dy / dist * sp * dt, 20, H - 20);
+    d.angle = Math.atan2(dy, dx); d.walkT += dt * 1.3;
+  }
+  if (d.atkCd <= 0 && !riding && Math.hypot(monster.x - d.x, monster.y - d.y) < monster.def.radius + 34) {
+    d.atkCd = DOG.pokeCooldown; d.pokeT = 0.3;
+    hurtMonster(DOG.pokeDamage, monster.x, monster.y + monster.def.radius * 0.6, { part: false });
+    floater(d.x, d.y - 34, `${DOG.name} bites!`, '#ffd166'); sfx.bark();
+  }
+}
+function updateSpiribirds(dt) {
+  for (const b of spiribirds) {
+    b.t += dt;
+    if (b.respawnT > 0) { b.respawnT -= dt; continue; }
+    if (Math.hypot(hunter.x - b.x, hunter.y - b.y) < 42) {
+      const next = collectSpiribird(birdCounts, b.kind);
+      const def = SPIRIBIRDS.find(x => x.id === b.kind);
+      if (!next) { floater(b.x, b.y - 30, `${def.name} maxed`, '#b8bdd6'); b.respawnT = 6; continue; }
+      birdCounts = next; save.spiribirds++; persist();
+      const buff = spiribirdBuff(birdCounts);
+      const meal = mealBuff(selectedMeal);
+      hunter.maxHp = HUNTER.maxHp + meal.maxHpBonus + buff.maxHpBonus;
+      hunter.maxStamina = HUNTER.maxStamina + meal.staminaBonus + buff.staminaBonus;
+      if (b.kind === 'hp') hunter.hp = clamp(hunter.hp + 10, 0, hunter.maxHp);
+      if (b.kind === 'stamina') hunter.stamina = clamp(hunter.stamina + 15, 0, hunter.maxStamina);
+      floater(b.x, b.y - 34, `${def.name} ${def.desc}`, def.color);
+      burst(b.x, b.y, def.color, 18, 170); sfx.bird();
+      b.respawnT = 14;
+      b.x = 90 + Math.random() * (W - 180); b.y = 80 + Math.random() * (H - 160);
+      updateHud();
+    }
   }
 }
 function swapWeapon() {
@@ -727,6 +1006,15 @@ function update(dt) {
   if (mode !== 'hunt') return;
   huntTime += dt;
   const h = hunter;
+  wirebug = tickWirebug(wirebug, dt);
+  if (itemWheelT > 0) { itemWheelT -= dt; if (itemWheelT <= 0) $('itemWheel').hidden = true; }
+  h.zipT = Math.max(0, (h.zipT ?? 0) - dt);
+  h.silkT = Math.max(0, (h.silkT ?? 0) - dt);
+  if (h.knockdownT >= 0) {
+    h.knockdownT += dt;
+    if (h.knockdownT > WIREBUG.knockdownSec) h.knockdownT = -1; // got up the slow way
+  }
+  if (isQuestTimedOut(huntIndex, huntTime)) return onLose('time');
   h.atkCd = Math.max(0, h.atkCd - dt); h.hurtCd = Math.max(0, h.hurtCd - dt);
   h.swingT = Math.max(0, h.swingT - dt);
   h.stamDelay = Math.max(0, h.stamDelay - dt);
@@ -740,14 +1028,32 @@ function update(dt) {
 
   const mv = moveVector();
   const slowZone = zones.find(z => zoneSlowFactor(z.kind) < 1 && Math.hypot(h.x - z.x, h.y - z.y) < z.r);
-  if (h.rollT >= 0) {
+  if (riding) { // steer the monster; hunter rides on top
+    riding.t -= dt;
+    const sp = 240;
+    if (Math.hypot(mv.x, mv.y) > 0.12) {
+      monster.angle = Math.atan2(mv.y, mv.x);
+      monster.x = clamp(monster.x + mv.x * sp * dt, 50, W - 50);
+      monster.y = clamp(monster.y + mv.y * sp * dt, 50, H - 50);
+    }
+    h.x = monster.x; h.y = monster.y; h.angle = monster.angle;
+    if (riding.t <= 0) rideSlam();
+  } else if (h.zipT > 0) { // wirebug zip dash
+    const sp = WIREBUG.zipDistance / WIREBUG.zipDuration;
+    h.x = clamp(h.x + h.zipDx * sp * dt, 22, W - 22);
+    h.y = clamp(h.y + h.zipDy * sp * dt, 22, H - 22);
+    h.angle = Math.atan2(h.zipDy, h.zipDx); h.walkT += dt;
+    if (Math.random() < 0.8) burst(h.x, h.y, '#bfe9ff', 1, 50);
+  } else if (h.knockdownT >= 0) {
+    // down: wirefall (C/SILK) or wait to get up
+  } else if (h.rollT >= 0) {
     h.rollT += dt;
     const sp = 460 * (1 - h.rollT / HUNTER.rollDuration * 0.4);
     h.x = clamp(h.x + h.rollDx * sp * dt, 22, W - 22);
     h.y = clamp(h.y + h.rollDy * sp * dt, 22, H - 22);
     if (h.rollT >= HUNTER.rollDuration) h.rollT = -1;
   } else {
-    const sp = HUNTER.speed * (slowZone ? zoneSlowFactor(slowZone.kind) : 1) * (h.charging ? 0.4 : 1) * (h.sharpening > 0 ? 0.22 : 1);
+    const sp = mountedSpeed(HUNTER.speed, h.mounted) * (slowZone ? zoneSlowFactor(slowZone.kind) : 1) * (h.charging ? 0.4 : 1) * (h.sharpening > 0 ? 0.22 : 1);
     h.x = clamp(h.x + mv.x * sp * dt, 22, W - 22);
     h.y = clamp(h.y + mv.y * sp * dt, 22, H - 22);
     if (Math.hypot(mv.x, mv.y) > 0.15) { h.angle = Math.atan2(mv.y, mv.x); h.walkT += dt; }
@@ -755,8 +1061,16 @@ function update(dt) {
   const hazard = zones.find(z => zoneTickDamage(z.kind) > 0 && Math.hypot(h.x - z.x, h.y - z.y) < z.r);
   if (hazard && h.hurtCd <= 0) hurtHunter(zoneTickDamage(hazard.kind));
 
-  updateMonster(dt);
+  if (!riding) updateMonster(dt);
   updateCompanion(dt);
+  updateDog(dt);
+  updateSpiribirds(dt);
+  // contextual prompt
+  if (riding) setPrompt(`RIDING ${monster.def.name.toUpperCase()} — steer · ATK strike · G/MOUNT slam (${Math.ceil(riding.t)}s)`);
+  else if (h.knockdownT >= 0) setPrompt('KNOCKED DOWN — C / SILK to wirefall!');
+  else if (isRideable(rideGauge)) setPrompt(`${monster.def.name} is rideable — G / MOUNT to mount it!`);
+  else if (h.mounted) setPrompt(`Riding ${DOG.name} — G/MOUNT dismount · ATK hop off`);
+  else setPrompt(null);
 
   for (const t of telegraphs) t.t += dt;
   telegraphs = telegraphs.filter(t => t.t < t.dur);
@@ -781,6 +1095,7 @@ function update(dt) {
     ar.t += dt; ar.x += ar.vx * dt; ar.y += ar.vy * dt;
     if (!ar.dead && Math.hypot(ar.x - monster.x, ar.y - monster.y) < monster.def.radius + 6) {
       ar.dead = true; hurtMonster(ar.dmg, ar.x, ar.y); wearSharpness(ar.heavy);
+      rideGauge = addRideGauge(rideGauge, ar.heavy ? 'heavy' : 'light');
     }
   }
   arrows = arrows.filter(a => !a.dead && a.t < 1.6 && a.x > -20 && a.x < W + 20 && a.y > -20 && a.y < H + 20);
@@ -801,7 +1116,7 @@ function update(dt) {
 
   const outcome = checkOutcome(h.hp, monster.hp);
   if (outcome === 'win') onWin();
-  else if (outcome === 'lose') onLose();
+  else if (outcome === 'lose') onFaint();
   updateHud();
 }
 
@@ -838,9 +1153,10 @@ function updateCompanion(dt) {
 }
 
 function onWin(captured = false) {
+  if (mode !== 'hunt') return;
+  setPrompt(null); riding = null;
   if (captured) save.captures++;
   const bonus = captured ? captureBonus(huntIndex) : { score: 0, materials: 0 };
-  const gained = scoreFor(huntIndex, huntTime, hunter.hp) + bonus.score;
   runScore += gained;
   const loot = lootFor(monster.def.id);
   for (const part of ['head', 'tail']) if (monster.parts?.[part].broken) {
@@ -848,6 +1164,9 @@ function onWin(captured = false) {
     loot.parts.push(`${monster.def.name} ${part === 'head' ? 'Head' : 'Tail'} Part`);
   }
   loot.materials += bonus.materials;
+  const rewards = questRewardBreakdown({ huntIndex, seconds: huntTime, hpRemaining: hunter.hp,
+    captured, partBreaks: questPartBreaks, faints: faintsThisQuest, materials: loot.materials });
+  const gained = rewards.total;
   save.materials += loot.materials;
   save.huntsCleared = Math.max(save.huntsCleared, huntIndex + 1);
   const nxt = nextHunt(huntIndex);
@@ -858,26 +1177,53 @@ function onWin(captured = false) {
     mode = 'end';
     $('endTitle').textContent = `Victory! All ${MONSTERS.length} hunts cleared`;
     $('endText').textContent = `${monster.def.name} ${captured ? 'captured' : 'carved'}: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
-      `Run score ${runScore} · Best ${save.bestScore}. You are the legend of the arena.`;
+      `Quest rewards +${rewards.total} (base ${rewards.base}` +
+      `${rewards.capture ? `, capture ${rewards.capture}` : ''}` +
+      `${rewards.parts ? `, parts ${rewards.parts}` : ''}` +
+      `${rewards.penalty ? `, faints −${rewards.penalty}` : ''}). ` +
+      `Run score ${runScore} · Best ${save.bestScore}. Aokaze Village sings your name.`;
     $('retryBtn').textContent = 'Hunt again';
     showOnly('end');
   } else {
     mode = 'loot';
-    $('lootTitle').textContent = captured ? `${monster.def.name} captured!` : `${monster.def.name} carved!`;
+    $('lootTitle').textContent = captured ? `Quest complete — ${monster.def.name} captured!` : `Quest complete — ${monster.def.name} carved!`;
     $('lootText').textContent = `Loot: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
-      `Hunt score +${gained} · Run ${runScore}. Upgrade, swap weapon, then hunt ${MONSTERS[nxt].name}.`;
+      `Run ${runScore}. Visit the smithy, then hunt ${MONSTERS[nxt].name}.`;
+    $('rewardsPanel').innerHTML = `<h3>Quest rewards</h3>` +
+      `Quest score <b>+${rewards.base}</b><br>` +
+      (rewards.capture ? `Capture bonus <b>+${rewards.capture}</b><br>` : '') +
+      (rewards.parts ? `Part breaks ×${questPartBreaks} <b>+${rewards.parts}</b><br>` : '') +
+      (rewards.penalty ? `Faints ×${faintsThisQuest} <b>−${rewards.penalty}</b><br>` : '') +
+      `Time ${fmtTime(huntTime)} · Faints ${faintsThisQuest}/${FAINT_LIMIT}<br>` +
+      `Total <b>+${rewards.total}</b>`;
     $('nextBtn').textContent = `Next: ${MONSTERS[nxt].name}`;
     refreshLoot(); showOnly('loot');
   }
   updateHud();
 }
-function onLose() {
-  mode = 'end'; sfx.lose();
+function onFaint() {
+  if (mode !== 'hunt') return;
+  faintsThisQuest++; save.faints++; persist();
+  if (faintOutcome(faintsThisQuest) === 'quest-failed') return onLose('faints');
+  // carted back to camp: revive at the arena edge, timer keeps running
+  banner(`FAINTED ${faintsThisQuest}/${FAINT_LIMIT}`, 'Miso and Sora drag you back — one more chance, hunter');
+  hunter.hp = hunter.maxHp; hunter.stamina = hunter.maxStamina;
+  hunter.x = W / 2; hunter.y = H - 90; hunter.knockdownT = -1; hunter.mounted = false;
+  hunter.hurtCd = 2; hunter.charging = false; hunter.charge = 0;
+  dog.x = hunter.x + 50; dog.y = hunter.y; companion.x = hunter.x - 50; companion.y = hunter.y;
+  wirebug = createWirebugState();
+  sfx.lose(); updateHud();
+}
+function onLose(reason = 'faints') {
+  mode = 'end'; riding = null; setPrompt(null); sfx.lose();
   save.bestScore = Math.max(save.bestScore, runScore); persist();
-  $('endTitle').textContent = 'You fainted…';
-  $('endText').textContent = `${monster.def.name} wins this time. Run score ${runScore} · Best ${save.bestScore}. ` +
-    `Watch the red telegraphs and roll through them — your roll has i-frames.`;
-  $('retryBtn').textContent = 'Retry hunt';
+  $('endTitle').textContent = reason === 'time' ? 'Quest time expired…' : 'Quest failed…';
+  $('endText').textContent = reason === 'time'
+    ? `The quest timer ran out against ${monster.def.name}. Run score ${runScore} · Best ${save.bestScore}. ` +
+      `Gather spiribirds, ride Sora for speed, and slam monsters to finish faster.`
+    : `${monster.def.name} wins this time — ${FAINT_LIMIT} faints. Run score ${runScore} · Best ${save.bestScore}. ` +
+      `Watch the red telegraphs, roll through them, and wirefall (C) when knocked down.`;
+  $('retryBtn').textContent = 'Retry quest';
   showOnly('end'); updateHud();
 }
 
@@ -901,7 +1247,8 @@ const MOODS = [
   { sky: ['#3a2426', '#8a4a38'], fog: 0x6b4034, sun: 0xffb088, sunI: 2.0, hemiI: 0.55, ground: 0xd8b8a0, sunPos: [14, 18, -10], biome: 'volcano' },
 ];
 let renderer, scene, camera, sunLight, hemiLight, skyMesh, groundMesh;
-let hunterRig, misoRig, monsterRig, monsterRigId = null;
+let hunterRig, misoRig, dogRig, monsterRig, monsterRigId = null;
+let birdPool, silkOrb, silkLine, rideRing;
 let biomeGroups = {}, ambientPoints = null;
 let camPos = null, camTarget = null, menuOrbit = 0;
 const dynPools = { tele: [], zone: [], strike: [], arrow: [], shot: [] };
@@ -1050,6 +1397,26 @@ function buildEnvironment() {
     const hill = new THREE.Mesh(G('cone', 26 + (i % 3) * 9, 13 + (i % 4) * 3.4, 9), M(0x4a6350, 1));
     hill.position.set(Math.cos(a) * 92, 4.5, Math.sin(a) * 72);
     scene.add(hill);
+  }
+  // Aokaze village gate + stone lanterns framing the arena (original design)
+  const gate = new THREE.Group();
+  const vermilion = M(0xb83a24, 0.7), darkWood = M(0x4a3428, 0.9);
+  for (const gx of [-4.6, 4.6]) {
+    part(gate, G('cyl', 0.42, 0.5, 7.6, 10), vermilion, gx, 3.8, 0);
+    part(gate, G('cyl', 0.62, 0.72, 0.5, 10), darkWood, gx, 0.25, 0);
+  }
+  part(gate, G('box', 13.5, 0.65, 0.9), vermilion, 0, 7.9, 0, 0, 0, 0.015);
+  part(gate, G('box', 11.4, 0.5, 0.7), darkWood, 0, 6.55, 0);
+  part(gate, G('box', 0.55, 1.5, 0.6), vermilion, 0, 7.15, 0);
+  part(gate, G('box', 1.5, 0.9, 0.18), M(0xf3e9d2, 0.8), 0, 5.7, 0.42); // village plaque
+  gate.position.set(0, 0, -17.5); scene.add(gate);
+  for (const [lx, lz] of [[-15, -13], [15, -13], [-19, 9], [19, 9], [-10, 14.5], [10, 14.5]]) {
+    const lantern = new THREE.Group();
+    part(lantern, G('cyl', 0.16, 0.24, 1.5, 8), M(0x8a8d90, 0.95), 0, 0.75, 0);
+    part(lantern, G('box', 0.72, 0.62, 0.72), M(0x9aa0a4, 0.9), 0, 1.82, 0);
+    part(lantern, G('box', 0.5, 0.42, 0.5), M(0xffd98a, 0.5, 0, 0xd99a26, 1.3), 0, 1.82, 0);
+    part(lantern, G('cone', 0.78, 0.55, 4), M(0x6b7076, 0.95), 0, 2.42, 0, 0, Math.PI / 4, 0);
+    lantern.position.set(lx, 0, lz); scene.add(lantern);
   }
   buildBiomeProps(rng, dummy);
   // ambient particles: snow / fireflies / sand / embers (color set per biome)
@@ -1233,6 +1600,61 @@ function buildMiso() {
   return { root, body, head, legs, tail, poker };
 }
 
+
+function buildDog() {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const furOpt = lookOption('dogFur', save.look.dogFur);
+  const fur = M(hexCol(furOpt.color), 0.95), fur2 = M(hexCol(furOpt.color2), 0.95);
+  const cream = M(0xf7ecd4, 0.95), leather = M(0x6b4a2f, 0.85);
+  part(body, G('sphere', 0.52, 14, 11), fur, 0, 0.78, 0, 0, 0, 0, 1.45, 0.92, 0.9); // body
+  part(body, G('sphere', 0.42, 12, 9), cream, 0.12, 0.62, 0, 0, 0, 0, 1.25, 0.72, 0.82); // belly
+  part(body, G('box', 0.72, 0.16, 0.78), M(0xb83a24, 0.8), -0.05, 1.22, 0); // saddle blanket
+  part(body, G('box', 0.58, 0.14, 0.56), leather, -0.05, 1.34, 0); // saddle
+  part(body, G('torus', 0.3, 0.045, 6, 16), leather, 0.28, 1.28, 0.34, 0, 0, 0.5); // stirrup straps
+  part(body, G('torus', 0.3, 0.045, 6, 16), leather, 0.28, 1.28, -0.34, 0, 0, 0.5);
+  part(body, G('box', 0.34, 0.3, 0.18), M(0x8a6a44, 0.85), -0.62, 1.05, 0.42); // saddlebags
+  part(body, G('box', 0.34, 0.3, 0.18), M(0x8a6a44, 0.85), -0.62, 1.05, -0.42);
+  const head = limb(body, 0.78, 1.08, 0);
+  part(head, G('sphere', 0.36, 14, 11), fur2, 0, 0, 0, 0, 0, 0, 1.1, 0.95, 0.9);
+  part(head, G('box', 0.52, 0.3, 0.34), cream, 0.42, -0.1, 0); // snout
+  part(head, G('sphere', 0.09, 8, 7), M(0x2a2320, 0.5), 0.68, -0.02, 0); // nose
+  part(head, G('box', 0.2, 0.05, 0.14), M(0xef7d9b, 0.65), 0.55, -0.3, 0, 0, 0, -0.25); // tongue
+  for (const sd of [1, -1]) {
+    part(head, G('cone', 0.14, 0.46, 7), fur, -0.12, 0.42, 0.2 * sd, 0.35 * sd, 0, 0.18); // pointy ears
+    part(head, G('cone', 0.08, 0.28, 6), M(0xefb7c2, 0.8), -0.1, 0.4, 0.2 * sd, 0.35 * sd, 0, 0.18);
+    part(head, G('sphere', 0.055, 8, 7), M(0x1a1a1a, 0.35), 0.3, 0.12, 0.2 * sd); // eyes
+    part(head, G('sphere', 0.16, 9, 7), fur, 0.08, -0.12, 0.3 * sd); // cheeks
+  }
+  part(body, G('torus', 0.36, 0.09, 8, 18), M(0x26355c, 0.85), 0.58, 0.98, 0, 0, Math.PI / 2.3, 0); // indigo scarf
+  part(body, G('sphere', 0.08, 8, 7), M(0xe8b34b, 0.3, 0.8), 0.88, 0.76, 0); // bell
+  const legs = [];
+  for (const [lx, lz] of [[0.48, 0.3], [0.48, -0.3], [-0.52, 0.3], [-0.52, -0.3]]) {
+    const leg = limb(body, lx, 0.58, lz);
+    part(leg, G('cyl', 0.11, 0.09, 0.58, 8), fur, 0, -0.29, 0);
+    part(leg, G('box', 0.26, 0.11, 0.16), cream, 0.06, -0.58, 0); // paw
+    legs.push(leg);
+  }
+  const tail = limb(body, -0.74, 1.02, 0);
+  part(tail, G('cyl', 0.09, 0.06, 0.72, 8), fur2, -0.2, 0.26, 0, 0, 0, 0.85); // curled tail
+  part(tail, G('sphere', 0.13, 8, 7), cream, -0.42, 0.56, 0);
+  return { root, body, head, legs, tail };
+}
+function buildBird(kind) {
+  const def = SPIRIBIRDS.find(b => b.id === kind) ?? SPIRIBIRDS[0];
+  const col = hexCol(def.color);
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  part(body, G('sphere', 0.22, 12, 9),
+    M(col, 0.5, 0, col, 1.15), 0, 0, 0, 0, 0, 0, 1.25, 0.9, 0.9);
+  part(body, G('sphere', 0.15, 10, 8), M(0xffffff, 0.6, 0, col, 0.7), 0.26, 0.1, 0); // head
+  part(body, G('cone', 0.06, 0.2, 6), M(0xe8b34b, 0.5), 0.44, 0.08, 0, 0, 0, -Math.PI / 2); // beak
+  const wingL = limb(body, -0.02, 0.12, 0.16), wingR = limb(body, -0.02, 0.12, -0.16);
+  part(wingL, G('box', 0.42, 0.04, 0.34), M(col, 0.6, 0, col, 0.8), -0.08, 0, 0.2);
+  part(wingR, G('box', 0.42, 0.04, 0.34), M(col, 0.6, 0, col, 0.8), -0.08, 0, -0.2);
+  part(body, G('cone', 0.12, 0.42, 6), M(col, 0.6, 0, col, 0.8), -0.36, 0.04, 0, 0, 0, Math.PI / 2.3);
+  const light = new THREE.PointLight(col, 3.5, 5); body.add(light);
+  root.traverse(o => { o.castShadow = false; });
+  return { root, body, wingL, wingR };
+}
 
 function buildBoar() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -1520,6 +1942,23 @@ function init3D() {
   buildEnvironment();
   hunterRig = buildHunter(); scene.add(hunterRig.root);
   misoRig = buildMiso(); scene.add(misoRig.root);
+  dogRig = buildDog(); scene.add(dogRig.root);
+  birdPool = SPIRIBIRDS.flatMap(b => [buildBird(b.id), buildBird(b.id)]);
+  for (const b of birdPool) scene.add(b.root);
+  // wirebug companion orb + silk thread
+  silkOrb = new THREE.Group();
+  part(silkOrb, G('sphere', 0.13, 10, 8), M(0xbfe9ff, 0.35, 0, 0x5db8e8, 1.5), 0, 0, 0);
+  part(silkOrb, G('box', 0.3, 0.03, 0.2), M(0xeaf7ff, 0.5, 0, 0x9fd8ff, 0.8), -0.05, 0.1, 0.16, 0.5, 0, 0);
+  part(silkOrb, G('box', 0.3, 0.03, 0.2), M(0xeaf7ff, 0.5, 0, 0x9fd8ff, 0.8), -0.05, 0.1, -0.16, -0.5, 0, 0);
+  silkOrb.traverse(o => { o.castShadow = false; });
+  scene.add(silkOrb);
+  const silkGeo = new THREE.BufferGeometry().setFromPoints(
+    [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
+  silkLine = new THREE.Line(silkGeo,
+    new THREE.LineBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.75 }));
+  silkLine.frustumCulled = false; scene.add(silkLine);
+  rideRing = flatMesh(new THREE.RingGeometry(0.88, 1, 40), 0xc9a7ff, 0.75);
+  rideRing.visible = false; scene.add(rideRing);
   // stun stars
   starGroup = new THREE.Group();
   for (let i = 0; i < 3; i++)
@@ -1582,10 +2021,6 @@ function init3D() {
     fl.appendChild(d); floaterPool.push(d);
   }
   applyMood(huntIndex);
-  if (ambientPoints) {
-    ambientPoints.position.y = Math.sin(t * 0.35) * 0.7;
-    ambientPoints.rotation.y = t * 0.014;
-  }
   resize3D();
   window.addEventListener('resize', resize3D);
   $('glFallback').hidden = true;
@@ -1624,8 +2059,10 @@ function rebuildCharacterRigs() {
   if (!scene) return;
   if (hunterRig) scene.remove(hunterRig.root);
   if (misoRig) scene.remove(misoRig.root);
+  if (dogRig) scene.remove(dogRig.root);
   hunterRig = buildHunter(); scene.add(hunterRig.root);
   misoRig = buildMiso(); scene.add(misoRig.root);
+  dogRig = buildDog(); scene.add(dogRig.root);
 }
 function ensureMonsterRig() {
   if (!scene || !monster) return;
@@ -1640,13 +2077,17 @@ const tmpV = () => new THREE.Vector3();
 
 function syncHunter(dt, t) {
   const h = hunter, rig = hunterRig;
-  rig.root.position.set(wx(h.x), 0, wz(h.y));
+  const rideY = riding ? (monster?.def.id === 'ashlord' ? 3.4 : 2.5)
+    : h.mounted ? 1.32 : h.silkT > 0 ? Math.sin((0.45 - h.silkT) / 0.45 * Math.PI) * 1.5 : 0;
+  rig.root.position.set(wx(h.x), rideY, wz(h.y));
   rig.root.rotation.y = -h.angle;
   const moving = Math.hypot(moveVector().x, moveVector().y) > 0.15 && mode === 'hunt';
   const swing = moving ? Math.sin(h.walkT * 11) * 0.65 : Math.sin(t * 1.8) * 0.05;
   rig.legL.rotation.z = swing; rig.legR.rotation.z = -swing;
   rig.body.position.y = moving ? Math.abs(Math.sin(h.walkT * 11)) * 0.09 : Math.sin(t * 1.8) * 0.025;
-  rig.body.rotation.z = h.rollT >= 0 ? -(h.rollT / HUNTER.rollDuration) * Math.PI * 2 : 0;
+  rig.body.rotation.z = h.knockdownT >= 0 ? -1.35
+    : h.rollT >= 0 ? -(h.rollT / HUNTER.rollDuration) * Math.PI * 2
+    : h.zipT > 0 ? -0.55 : 0;
   rig.body.position.y += h.rollT >= 0 ? Math.sin(h.rollT / HUNTER.rollDuration * Math.PI) * 0.35 : 0;
   rig.body.visible = !(h.hurtCd > 0.55 && Math.floor(t * 18) % 2 === 0); // hurt blink
   const isBow = save.weaponType === 'bow';
@@ -1682,6 +2123,23 @@ function syncHunter(dt, t) {
     $('chargeFill').style.width = `${(h.charging ? h.charge : 1 - h.sharpening / SHARPNESS.whetstoneDuration) * 100}%`;
     $('chargeFill').style.background = h.charging && h.charge >= 1 ? '#ffe45e' : '';
   } else wrap.hidden = true;
+  // wirebug orb orbits the hunter; silk thread shows during zip/silkbind
+  if (silkOrb) {
+    const oa = t * 2.6;
+    silkOrb.position.set(wx(h.x) + Math.cos(oa) * 0.85, 2.35 + Math.sin(t * 4) * 0.14 + rideY,
+      wz(h.y) + Math.sin(oa) * 0.85);
+    silkOrb.visible = wirebug.charges > 0;
+    silkOrb.rotation.y = -oa;
+    const pos = silkLine.geometry.attributes.position;
+    const showSilk = h.zipT > 0 || h.silkT > 0;
+    silkLine.visible = showSilk;
+    if (showSilk) {
+      pos.setXYZ(0, wx(h.x), 1.7 + rideY, wz(h.y));
+      pos.setXYZ(1, silkOrb.position.x, silkOrb.position.y + 0.5, silkOrb.position.z);
+      pos.setXYZ(2, wx(h.x) + Math.cos(h.angle) * 3.2, 2.6 + rideY, wz(h.y) + Math.sin(h.angle) * 3.2);
+      pos.needsUpdate = true;
+    }
+  }
   chargeRing.visible = !!h.charging;
   if (h.charging) {
     chargeRing.position.set(wx(h.x), 0.05, wz(h.y));
@@ -1703,6 +2161,31 @@ function syncMiso(t) {
   rig.head.rotation.z = Math.sin(t * 2.2) * 0.06;
   rig.poker.rotation.z = c.pokeT > 0 ? -0.9 + (0.3 - c.pokeT) * 4.5 : 0.25;
 }
+function syncDog(t) {
+  const d = dog, rig = dogRig;
+  if (!d || !rig) return;
+  rig.root.visible = true;
+  rig.root.position.set(wx(d.x), 0, wz(d.y));
+  rig.root.rotation.y = -d.angle;
+  const s = Math.sin(d.walkT * 12);
+  rig.legs[0].rotation.z = s * 0.75; rig.legs[3].rotation.z = s * 0.75;
+  rig.legs[1].rotation.z = -s * 0.75; rig.legs[2].rotation.z = -s * 0.75;
+  rig.body.position.y = Math.abs(Math.sin(d.walkT * 12)) * 0.08;
+  rig.tail.rotation.y = Math.sin(t * (hunter?.mounted ? 9 : 5)) * 0.55; // happy wag
+  rig.head.rotation.z = d.pokeT > 0 ? -0.5 + (0.3 - d.pokeT) * 3 : Math.sin(t * 2) * 0.05;
+}
+function syncBirds(t) {
+  if (!birdPool) return;
+  birdPool.forEach((rig, i) => {
+    const b = spiribirds[i];
+    if (!b || b.respawnT > 0) { rig.root.visible = false; return; }
+    rig.root.visible = true;
+    rig.root.position.set(wx(b.x), 1.25 + Math.sin(b.t * 3.2) * 0.28, wz(b.y));
+    rig.root.rotation.y = Math.sin(b.t * 1.4) * 0.8;
+    const flap = Math.sin(b.t * 16) * 0.85;
+    rig.wingL.rotation.x = flap; rig.wingR.rotation.x = -flap;
+  });
+}
 function syncMonster(dt, t) {
   ensureMonsterRig();
   const m = monster, rig = monsterRig;
@@ -1717,7 +2200,7 @@ function syncMonster(dt, t) {
   rig.body.rotation.x = limp ? Math.sin(t * 2.4) * 0.07 : 0;
   rig.body.rotation.z = m.state === 'stunned' ? Math.sin(t * 3) * 0.05 : 0;
   // hit feedback: quick scale pulse (materials are shared/cached)
-  rig.root.scale.setScalar(1 + flash * 0.045);
+  rig.root.scale.setScalar(1 + (m.flash ?? 0) * 0.45);
   // part-break visuals
   if (rig.tail) {
     const tailBroken = m.parts?.tail.broken;
@@ -1756,6 +2239,14 @@ function syncMonster(dt, t) {
       star.position.set(Math.cos(a) * 1.15, Math.sin(t * 6 + i) * 0.14, Math.sin(a) * 1.15);
       star.rotation.y = a;
     });
+  }
+  if (rideRing) {
+    rideRing.visible = isRideable(rideGauge) && m.hp > 0 && !riding;
+    if (rideRing.visible) {
+      rideRing.position.set(wx(m.x), 0.06, wz(m.y));
+      const rr = (m.def.radius + 26) * S * (1 + Math.sin(t * 6) * 0.06);
+      rideRing.scale.set(rr, rr, 1);
+    }
   }
 }
 function syncDynamics(t) {
@@ -1858,6 +2349,12 @@ function sync3D(dt) {
   applyMood(huntIndex);
   if (hunter) syncHunter(dt, t);
   syncMiso(t);
+  syncDog(t);
+  syncBirds(t);
+  if (ambientPoints) {
+    ambientPoints.position.y = Math.sin(t * 0.35) * 0.7;
+    ambientPoints.rotation.y = t * 0.014;
+  }
   syncMonster(dt, t);
   syncDynamics(t);
   // third-person follow camera (south of hunter, controls stay screen-relative)
@@ -1902,11 +2399,48 @@ function updateHud() {
     $('monFill').style.width = `${clamp(monster.hp / monster.maxHp * 100, 0, 100)}%`;
     $('monText').textContent = Math.max(0, Math.ceil(monster.hp));
   }
-  $('timeText').textContent = fmtTime(huntTime);
+  const q = questInfo(huntIndex);
+  $('questText').textContent = mode === 'hunt' || mode === 'pause'
+    ? `${q.board} ${q.stars} · ${monster?.def.name ?? ''}` : `${VILLAGE.name}`;
+  $('timeText').textContent = mode === 'hunt' || mode === 'pause'
+    ? `${fmtTime(questTimeRemaining(huntIndex, huntTime))} left` : fmtTime(huntTime);
+  $('faintText').textContent = `${faintsThisQuest}/${FAINT_LIMIT}`;
+  const birds = Object.entries(birdCounts).filter(([, n]) => n > 0)
+    .map(([id, n]) => `${SPIRIBIRDS.find(b => b.id === id).name.split(' ')[0]}×${n}`).join(' ');
+  $('birdText').textContent = birds || '—';
+  $('silkPips').textContent = '●'.repeat(wirebug.charges) + '○'.repeat(WIREBUG.maxCharges - wirebug.charges);
+  $('silkText').textContent = wirebug.charges >= WIREBUG.maxCharges ? 'wirebug ready'
+    : `wirebug ${wirebug.charges} (+1 in ${wirebugNextCooldown(wirebug).toFixed(0)}s)`;
+  $('rideFill').style.width = `${rideGauge}%`;
+  drawMinimap();
   $('scoreText').textContent = runScore;
   $('bestText').textContent = save.bestScore;
   $('matText').textContent = save.materials;
   $('muteBtn').textContent = save.muted ? 'MUT' : 'SND';
+}
+function drawMinimap() {
+  const cv = $('minimap'); if (!cv) return;
+  cv.style.display = (mode === 'hunt' || mode === 'pause') ? 'block' : 'none';
+  if (cv.style.display === 'none') return;
+  const g = cv.getContext('2d'), sx = cv.width / W, sy = cv.height / H;
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.fillStyle = 'rgba(46,92,70,.55)'; g.fillRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = 'rgba(247,240,221,.5)'; g.strokeRect(4, 4, cv.width - 8, cv.height - 8);
+  const dot = (x, y, r, color) => { g.fillStyle = color; g.beginPath();
+    g.arc(x * sx, y * sy, r, 0, Math.PI * 2); g.fill(); };
+  for (const b of spiribirds) if (b.respawnT <= 0)
+    dot(b.x, b.y, 4, SPIRIBIRDS.find(x => x.id === b.kind).color);
+  if (companion) dot(companion.x, companion.y, 4, '#e8a04c');
+  if (dog) dot(dog.x, dog.y, 5, '#e8d3ae');
+  if (monster && monster.hp > 0) dot(monster.x, monster.y, isRideable(rideGauge) ? 10 : 8,
+    isRideable(rideGauge) ? '#c9a7ff' : '#e5484d');
+  if (hunter) { dot(hunter.x, hunter.y, 6, '#ffffff');
+    g.strokeStyle = '#26355c'; g.lineWidth = 3; g.beginPath();
+    g.moveTo(hunter.x * sx, hunter.y * sy);
+    g.lineTo((hunter.x + Math.cos(hunter.angle) * 34) * sx,
+             (hunter.y + Math.sin(hunter.angle) * 34) * sy); g.stroke(); }
+  g.fillStyle = 'rgba(247,240,221,.9)'; g.font = 'bold 17px sans-serif';
+  g.fillText('MAP', 10, 22);
 }
 function gearLine() {
   return `Blade: ${BLADES[save.bladeTier].name} · Bow: ${BOWS[save.bowTier].name} · ` +
@@ -1920,22 +2454,36 @@ function refreshMenu() {
   $('lootBlade').classList.toggle('sel', save.weaponType === 'blade');
   $('lootBow').classList.toggle('sel', save.weaponType === 'bow');
   $('gearText').textContent = gearLine();
+  if ($('smithyGearText')) $('smithyGearText').textContent = gearLine();
+  refreshUpgradeButtons();
   renderMealButtons('mealRow'); renderMealButtons('lootMealRow');
   renderLookButtons(); renderStats();
   renderElemButtons('elemRow'); renderElemButtons('lootElemRow');
   const row = $('huntRow'); row.innerHTML = '';
-  MONSTERS.forEach((m, i) => {
-    const b = document.createElement('button');
-    b.className = 'hunt-btn' + (i === save.unlockedHunt ? ' primary' : '');
-    b.disabled = i > save.unlockedHunt;
-    b.innerHTML = `${i + 1}. ${m.name}<small>${i > save.unlockedHunt ? 'Locked — clear the previous hunt' : `${m.title} · ${m.biome} · Weak: ${m.weakness}`}</small>`;
-    b.onclick = () => { runScore = 0; startHunt(i); };
-    row.appendChild(b);
-  });
+  for (const [board, idxs] of [['Village Quests', [0, 1, 2, 3]], ['Hub Quests', [4, 5, 6, 7]]]) {
+    const group = document.createElement('div'); group.className = 'quest-group';
+    group.innerHTML = `<h4>${board}</h4>`;
+    const cards = document.createElement('div'); cards.className = 'row';
+    for (const i of idxs) {
+      const m = MONSTERS[i], q = questInfo(i);
+      const b = document.createElement('button');
+      b.className = 'hunt-btn' + (i === save.unlockedHunt ? ' primary' : '');
+      b.disabled = i > save.unlockedHunt;
+      const cleared = i < save.huntsCleared ? ' ✓ cleared' : '';
+      b.innerHTML = `<span class="stars">${q.stars}</span> ${i + 1}. ${m.name}${cleared}<small>` +
+        (i > save.unlockedHunt ? 'Locked — clear the previous quest'
+          : `${m.title} · ${m.biome} · Weak: ${m.weakness}<br>${fmtTime(q.timeLimitSec)} · ${q.faintLimit} faints · reward ${q.rewardMaterials}+ mat`) +
+        `</small>`;
+      b.onclick = () => { runScore = 0; startHunt(i); };
+      cards.appendChild(b);
+    }
+    group.appendChild(cards); row.appendChild(group);
+  }
 }
 const LOOK_FIELDS = [
   ['hairStyle', 'Hair'], ['hairColor', 'Hair color'], ['armorColor', 'Armor'],
   ['scarfColor', 'Scarf'], ['misoFur', 'Miso fur'], ['misoScarf', 'Miso scarf'],
+  ['dogFur', 'Sora fur'],
 ];
 function renderLookButtons() {
   const row = $('lookRow'); if (!row) return; row.innerHTML = '';
@@ -1954,7 +2502,8 @@ function renderStats() {
   const el = $('statsPanel'); if (!el) return;
   el.innerHTML = `<h3>Hunter record</h3>` +
     `Hunts cleared <b>${save.huntsCleared}/${MONSTERS.length}</b> · Captures <b>${save.captures}</b> · ` +
-    `Part breaks <b>${save.partBreaks}</b> · Best score <b>${save.bestScore}</b><br>` +
+    `Part breaks <b>${save.partBreaks}</b> · Monster rides <b>${save.rides}</b> · ` +
+    `Spiribirds <b>${save.spiribirds}</b> · Faints <b>${save.faints}</b> · Best score <b>${save.bestScore}</b><br>` +
     `Blade <b>Lv ${save.bladeTier + 1}</b> · Bow <b>Lv ${save.bowTier + 1}</b> · ` +
     `Armor <b>Lv ${save.armorTier + 1}</b> · Element <b>${save.elementType} Lv ${save.elementTier}</b> · ` +
     `Materials <b>${save.materials}</b>`;
@@ -1979,23 +2528,29 @@ function renderElemButtons(id) {
     row.appendChild(b);
   }
 }
-function refreshLoot() {
-  refreshMenu();
+function refreshUpgradeButtons() {
   const set = (id, kind, table, tier) => {
-    const cost = upgradeCost(kind, tier), b = $(id);
+    const b = $(id); if (!b) return;
+    const cost = upgradeCost(kind, tier);
     b.textContent = cost === null ? `${table[tier].name} (MAX)`
       : `Upgrade ${kind}: ${table[tier + 1].name} — ${cost} mat`;
     b.disabled = !canAfford(save, kind);
   };
-  set('upBlade', 'blade', BLADES, save.bladeTier);
-  set('upBow', 'bow', BOWS, save.bowTier);
-  set('upArmor', 'armor', ARMORS, save.armorTier);
-  set('upElement', 'element', ELEMENTS, save.elementTier);
+  for (const suffix of ['', 'Hub']) {
+    set(`upBlade${suffix}`, 'blade', BLADES, save.bladeTier);
+    set(`upBow${suffix}`, 'bow', BOWS, save.bowTier);
+    set(`upArmor${suffix}`, 'armor', ARMORS, save.armorTier);
+    set(`upElement${suffix}`, 'element', ELEMENTS, save.elementTier);
+  }
+}
+function refreshLoot() {
+  refreshMenu();
+  refreshUpgradeButtons();
 }
 function doUpgrade(kind) {
   const next = applyUpgrade(save, kind);
   if (!next) return;
-  save = next; persist(); sfx.upgrade(); refreshLoot(); updateHud();
+  save = next; persist(); sfx.upgrade(); refreshMenu(); if (mode === 'loot') refreshLoot(); updateHud();
 }
 
 // ---------- input ----------
@@ -2008,6 +2563,18 @@ $('upBlade').onclick = () => doUpgrade('blade');
 $('upBow').onclick = () => doUpgrade('bow');
 $('upArmor').onclick = () => doUpgrade('armor');
 $('upElement').onclick = () => doUpgrade('element');
+$('upBladeHub').onclick = () => doUpgrade('blade');
+$('upBowHub').onclick = () => doUpgrade('bow');
+$('upArmorHub').onclick = () => doUpgrade('armor');
+$('upElementHub').onclick = () => doUpgrade('element');
+document.querySelectorAll('.hub-tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.hub-tab').forEach(t => t.classList.toggle('sel', t === tab));
+    document.querySelectorAll('.hub-panel').forEach(panel =>
+      panel.classList.toggle('active', panel.id === `hub-${tab.dataset.hub}`));
+    refreshMenu();
+  };
+});
 $('nextBtn').onclick = () => { const n = nextHunt(huntIndex); if (n !== null) startHunt(n); };
 $('lootMenuBtn').onclick = toMenu;
 $('endMenuBtn').onclick = toMenu;
@@ -2032,7 +2599,10 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'h') potion();
   else if (k === 'e') useItem();
   else if (k === 'f') cycleItem();
-  else if (['1', '2', '3', '4'].includes(k)) { selectedItem = Number(k) - 1; updateHud(); }
+  else if (['1', '2', '3', '4'].includes(k)) { selectedItem = Number(k) - 1; showItemWheel(); updateHud(); }
+  else if (k === 'c') silkZip();
+  else if (k === 'v') silkbindAttack();
+  else if (k === 'g') mountToggle();
   else if (k === 'q') swapWeapon();
   else if (k === 'p' || k === 'escape') togglePause();
 });
@@ -2074,6 +2644,9 @@ bindBtn('btnRoll', roll);
 bindBtn('btnItem', useItem);
 bindBtn('btnCycle', cycleItem);
 bindBtn('btnWpn', swapWeapon);
+bindBtn('btnSilk', silkZip);
+bindBtn('btnSilkAtk', silkbindAttack);
+bindBtn('btnMount', mountToggle);
 
 // ---------- main loop ----------
 let last = performance.now();
@@ -2088,8 +2661,11 @@ hunter = { x: W/2, y: H - 110, angle: -Math.PI/2, hp: HUNTER.maxHp, maxHp: HUNTE
   stamina: HUNTER.maxStamina, maxStamina: HUNTER.maxStamina, attackMul: 1,
   sharpness: SHARPNESS.max, sharpening: 0,
   items: { potion: HUNTER.potionsPerHunt, flash: FLASH_BOMBS_PER_HUNT, capture: CAPTURE_KITS_PER_HUNT, whetstone: Infinity },
-  rollT: -1, hurtCd: 0, swingT: 0, charging: false, charge: 0, walkT: 0 };
+  rollT: -1, hurtCd: 0, swingT: 0, charging: false, charge: 0, walkT: 0,
+  mounted: false, knockdownT: -1, zipT: 0, zipDx: 0, zipDy: -1, silkT: 0 };
 companion = { x: W/2 - 56, y: H - 84, angle: -Math.PI/2, atkCd: 1, healCd: 6, walkT: 0, pokeT: 0 };
+dog = { x: W/2 + 62, y: H - 80, angle: -Math.PI/2, atkCd: 2, walkT: 0, pokeT: 0 };
+spawnSpiribirds();
 monster = { def: MONSTERS[huntIndex], x: W/2, y: 150, hp: MONSTERS[huntIndex].hp,
   maxHp: MONSTERS[huntIndex].hp, state: 'stalk', angle: Math.PI/2, flash: 0, enraged: false,
   parts: { head: { hp: 1, broken: false }, tail: { hp: 1, broken: false } } };
