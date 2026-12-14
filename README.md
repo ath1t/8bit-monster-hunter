@@ -1,9 +1,16 @@
-# 8-Bit Monster Hunter
+# Monster Hunter 3D
 
-An original 8-bit, top-down arena monster hunter that runs in the browser.
-No build step, no dependencies, no external assets — pixel art is drawn on
-canvas and sound is chiptune-style WebAudio bleeps. All monsters, weapons and
-names are original; this is not affiliated with any existing game franchise.
+An original, realistic-styled **3D** arena monster hunter that runs in the
+browser. Third-person follow camera, articulated low-poly models with PBR
+materials, dynamic shadows, fog, particles and per-hunt lighting moods —
+built with [Three.js](https://threejs.org/) loaded from a pinned CDN
+(`three@0.160.0` via jsDelivr, import map). **This version needs an internet
+connection and WebGL**; if either is missing, the game shows a clear fallback
+message instead of a blank screen. No build step and no external art assets —
+every model is built from primitives in code, terrain textures are procedural,
+and sound is WebAudio. All monsters, weapons and names are original; this is
+not affiliated with any existing game franchise. (Repo/folder name unchanged
+from its 8-bit origins; saves carry over — same localStorage key.)
 
 ## The hunts
 
@@ -18,6 +25,30 @@ Clear all four hunts to win:
 Red (or blue, for lightning) indicators telegraph every big attack — dodge-roll
 through them: your roll has i-frames. Carve loot after each hunt and spend
 materials on blade, bow, armor and element upgrades.
+
+## v0.4 — realistic 3D update
+
+The 8-bit canvas presentation was replaced with a full 3D scene while keeping
+every gameplay system, number and control from v0.3 (the pure logic in
+`game-logic.js` is unchanged):
+
+- **Third-person follow camera** over a grass arena with procedural terrain
+  texture, dirt fighting ring, instanced trees/rocks/grass tufts, distant
+  hills, gradient sky dome and fog.
+- **Articulated models** for the hunter (armor-tier colors, animated
+  walk/slash/roll/charge/sharpen), Miso the cat, and all four monsters —
+  bristled boar, eight-legged spider, wing-flapping wyvern, segmented
+  electric serpent — with code-driven animation, part-break visuals (shrunk
+  tail, tilted head), limp droop, enrage glow and stun stars.
+- **Ground telegraph decals** (red circles/rings/cones/lanes, blue lightning
+  strikes with bolt + light flash), 3D arrows/projectiles, hit particles and
+  floating damage numbers projected from the 3D world.
+- **Per-hunt mood**: daylight meadow, misty green, ember dusk, storm night.
+- **Modern UI**: glass HUD bars (HP/stamina/sharpness/monster), hunt cards,
+  meal/element selectors, item slot, charge/sharpen indicator.
+- **iPhone performance budget**: pixel ratio capped at 2, 1024px shadow map,
+  shared geometries/materials, instancing for vegetation/rocks, pooled
+  telegraphs/projectiles, one Points draw call for particles.
 
 ## v0.3 — hunt systems
 
@@ -89,7 +120,8 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Any static server works (`npx serve`, etc.). There is nothing to install.
+Any static server works (`npx serve`, etc.). There is nothing to install, but the Three.js engine loads from the jsDelivr
+CDN, so playing requires internet access (and WebGL).
 
 ## Deploy (GitHub Pages)
 
@@ -111,7 +143,7 @@ instead, so progress does not carry between the two versions.
 ## Project structure
 
 ```
-index.html                  Game shell, UI, canvas rendering, AI, input, audio
+index.html                  Game shell, modern UI, Three.js 3D scene/models/animation, AI, input, audio
 game-logic.js               Pure game logic (ES module, no DOM) — shared by game + tests
 tests/smoke.mjs             Node smoke tests for the logic module
 .github/workflows/pages.yml GitHub Pages deployment (+ tests) on push to main
@@ -132,21 +164,24 @@ duration and companion heal trigger. All passing at time of writing (Node 24).
 
 ## Verification status (honest)
 
-- ✅ Logic smoke tests pass; JS syntax-checked; page + module serve with HTTP 200.
-- ⚠️ Not yet playtested end-to-end in a real browser by a human, and
-  simultaneous joystick+button multi-touch plus WebAudio output still need a
-  real-iPhone check. Balance (monster HP/damage vs. upgrade curve, sharpness
-  wear rate, capture window, companion strength) is a first pass and will
-  want tuning after playtesting. The v0.3 systems are covered by logic tests
-  and syntax/serve checks, not by a visual playthrough.
+- ✅ Logic smoke tests pass (37/37); JS syntax-checked (including the inline
+  module with its CDN import); page + module serve with HTTP 200; the pinned
+  Three.js CDN URL verified reachable; all 3D model/environment builders
+  executed headlessly in Node against the real Three.js module (hunter 25,
+  Miso 22, boar 33, spider 44, wyvern 59, serpent 41 meshes).
+- ⚠️ No visual playthrough yet: this environment has no browser, so camera
+  framing, model proportions/animation, lighting and — most importantly —
+  real-iPhone frame rate, simultaneous joystick+button multi-touch and
+  WebAudio output still need a real-device check. Balance is a first pass.
 
 ## Roadmap
 
 - [x] v0.1 — 3 hunts (boar / spider / wyvern), blade, loot + upgrades, touch + keyboard
 - [x] v0.2 — 4th hunt Stormcoil (lightning telegraphs, coiling dash, enrage) + selectable, upgradeable Bow with charged shot
 - [x] v0.3 — companion cat, part breaks, capture, pre-hunt meals, sharpness + whetstone, elemental weaknesses + element upgrades, flash bombs, item cycle
-- [ ] v0.4 — balance pass from playtesting; village hub screen, weapon/armor crafting tree view
-- [ ] v0.5 — PWA install + offline play; gamepad support
+- [x] v0.4 — realistic 3D update: Three.js third-person arena, articulated models, shadows/fog/particles, modern UI (CDN + WebGL required)
+- [ ] v0.5 — balance pass from playtesting; village hub screen, weapon/armor crafting tree view
+- [ ] v0.6 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
 - [ ] Later — co-op hunt, daily hunt modifier, leaderboard
 
 ## License
