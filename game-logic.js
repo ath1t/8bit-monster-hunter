@@ -582,12 +582,30 @@ export const CAMERA_DISTANCES = [
   { id: 'normal', label: 'Normal', factor: 1 },
   { id: 'far', label: 'Far', factor: 1.28 },
 ];
-export const DEFAULT_OPTIONS = { camera: 'normal', hud: true };
+export const DEFAULT_OPTIONS = {
+  camera: 'normal', hud: true,
+  // v0.8 settings screen
+  quality: 'medium', fov: 100, sfxVolume: 80,
+  touchSize: 100, touchOpacity: 90,
+  damageNumbers: true, minimap: true, monsterBar: true,
+  hudScale: 100, fps: false,
+};
 export function mergeOptions(raw) {
   const o = { ...DEFAULT_OPTIONS };
   if (!raw || typeof raw !== 'object') return o;
   if (CAMERA_DISTANCES.some(c => c.id === raw.camera)) o.camera = raw.camera;
   o.hud = raw.hud !== false;
+  if (['low', 'medium', 'high'].includes(raw.quality)) o.quality = raw.quality;
+  const pct = (v, lo, hi, fb) => (Number.isFinite(v) ? clamp(Math.round(v), lo, hi) : fb);
+  o.fov = pct(raw.fov, 80, 120, DEFAULT_OPTIONS.fov);
+  o.sfxVolume = pct(raw.sfxVolume, 0, 100, DEFAULT_OPTIONS.sfxVolume);
+  o.touchSize = pct(raw.touchSize, 80, 130, DEFAULT_OPTIONS.touchSize);
+  o.touchOpacity = pct(raw.touchOpacity, 40, 100, DEFAULT_OPTIONS.touchOpacity);
+  o.hudScale = pct(raw.hudScale, 80, 130, DEFAULT_OPTIONS.hudScale);
+  o.damageNumbers = raw.damageNumbers !== false;
+  o.minimap = raw.minimap !== false;
+  o.monsterBar = raw.monsterBar !== false;
+  o.fps = raw.fps === true;
   return o;
 }
 export function cameraFactor(options) {
@@ -615,3 +633,82 @@ export const RADIAL_SLOTS = [
 export function radialSlot(index) {
   return RADIAL_SLOTS[((index | 0) % RADIAL_SLOTS.length + RADIAL_SLOTS.length) % RADIAL_SLOTS.length];
 }
+
+// ---------- v0.8: state-based UI + settings (original layout) ----------
+
+/** Top-level UI states. Exactly one owns the screen at a time. */
+export const UI_STATES = ['title', 'village', 'playing', 'paused', 'settings', 'howto', 'loot', 'end'];
+export function isUiState(id) { return UI_STATES.includes(id); }
+
+/**
+ * UI state machine: uiTransition(state, event) -> next state.
+ * Unknown events keep the current state (never throws, never blanks the UI).
+ * Settings/howto remember their caller in the app layer; 'back' is resolved
+ * there to title/paused, so here it is a no-op self-transition.
+ */
+const UI_TRANSITIONS = {
+  title:    { loaded: 'title', continue: 'village', questBoard: 'village', settings: 'settings', howto: 'howto' },
+  village:  { startQuest: 'playing', settings: 'settings', howto: 'howto', title: 'title' },
+  playing:  { pause: 'paused', questComplete: 'loot', questEnd: 'end', abandon: 'village' },
+  paused:   { resume: 'playing', settings: 'settings', returnVillage: 'village', questMenu: 'paused' },
+  settings: { back: 'settings' },
+  howto:    { back: 'howto' },
+  loot:     { nextQuest: 'playing', returnVillage: 'village' },
+  end:      { retry: 'playing', returnVillage: 'village' },
+};
+export function uiTransition(state, event) {
+  if (!isUiState(state)) return 'title';
+  return UI_TRANSITIONS[state][event] ?? state;
+}
+
+/**
+ * What each UI state shows. Core rule (Thio's references): control buttons
+ * ONLY while playing; pause shows menu/settings buttons, never controls;
+ * title shows its own buttons over the village backdrop.
+ */
+export function visibleUi(state) {
+  const s = isUiState(state) ? state : 'title';
+  return {
+    controls: s === 'playing',          // joystick + action buttons
+    hud: s === 'playing',               // minimal in-quest HUD
+    pauseButton: s === 'playing',       // small pause button only
+    titleButtons: s === 'title',
+    villageHub: s === 'village',
+    pauseMenu: s === 'paused',
+    settings: s === 'settings',
+    howto: s === 'howto',
+    headerClutter: false,               // title/meta/fullscreen/mute never overlay play
+  };
+}
+
+/** Settings categories (left column), top to bottom. */
+export const SETTINGS_CATEGORIES = [
+  { id: 'graphics', label: 'Graphics' },
+  { id: 'audio', label: 'Audio' },
+  { id: 'controls', label: 'Controls' },
+  { id: 'gameplay', label: 'Gameplay' },
+  { id: 'interface', label: 'Interface' },
+];
+export function isSettingsCategory(id) { return SETTINGS_CATEGORIES.some(c => c.id === id); }
+export function nextSettingsCategory(current, dir = 1) {
+  const i = SETTINGS_CATEGORIES.findIndex(c => c.id === current);
+  if (i < 0) return dir < 0 ? SETTINGS_CATEGORIES[SETTINGS_CATEGORIES.length - 1].id : SETTINGS_CATEGORIES[0].id;
+  return SETTINGS_CATEGORIES[(i + (dir < 0 ? -1 : 1) + SETTINGS_CATEGORIES.length) % SETTINGS_CATEGORIES.length].id;
+}
+
+/** Graphics quality presets: pixel-ratio cap, shadow map, particle/ambient scale. */
+export const QUALITY_PRESETS = [
+  { id: 'low', label: 'Low', pixelRatio: 1, shadowMap: 512, particles: 0.35, ambient: 0.3 },
+  { id: 'medium', label: 'Medium', pixelRatio: 1.5, shadowMap: 1024, particles: 0.7, ambient: 0.7 },
+  { id: 'high', label: 'High', pixelRatio: 2, shadowMap: 2048, particles: 1, ambient: 1 },
+];
+export function qualityPreset(id) {
+  return QUALITY_PRESETS.find(q => q.id === id) ?? QUALITY_PRESETS[1];
+}
+export function nextQuality(current) {
+  const i = QUALITY_PRESETS.findIndex(q => q.id === current);
+  return QUALITY_PRESETS[(i + 1) % QUALITY_PRESETS.length].id;
+}
+
+/** FOV slider is a percentage (80–120); factor multiplies the base camera FOV. */
+export function fovFactor(options) { return clamp((options?.fov ?? 100) / 100, 0.8, 1.2); }

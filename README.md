@@ -41,6 +41,33 @@ Red (or blue, for lightning) indicators telegraph every big attack — dodge-rol
 through them: your roll has i-frames. Carve loot after each hunt and spend
 materials on blade, bow, armor and element upgrades.
 
+## v0.8 — state-based UI: title / playing / pause / settings
+
+Layout/style reference from Thio's reference images only (a dark cinematic
+settings screen and a minimal bold-text menu) — all art, text and code are
+original; no logos or assets copied. Exactly one UI state owns the screen
+(`title → village → playing ⇄ paused → settings`, plus how-to/loot/end),
+enforced by a tested state machine in `game-logic.js`:
+
+- **Loading/title screen**: full-view village backdrop, loading progress
+  while the Three.js engine/scene loads, then minimal bold buttons —
+  **Continue** (only when a save exists), **Quest Board**, **Settings**,
+  **How to Play**.
+- **Playing**: *only* the control buttons (joystick + actions) and a minimal
+  HUD are visible, plus one small pause button. No header, title, meta strip,
+  fullscreen/mute clutter.
+- **Pause**: all control buttons hide. Minimal bold menu — Resume, Quest
+  Menu (the v0.7 start-menu tabs), Settings, Return to Village.
+- **Settings** (from title, village, or pause; returns to wherever you came
+  from): dark cinematic screen, left category list with a glowing selected
+  row — **Graphics** (quality Low/Medium/High driving pixel ratio, shadow
+  map and particles; FOV slider; display/fullscreen), **Audio** (SFX volume,
+  mute), **Controls** (touch button size/opacity, camera distance),
+  **Gameplay** (damage numbers, minimap, monster bar), **Interface** (HUD
+  scale, HUD on/off, FPS counter) — right-hand rows with cycle buttons,
+  toggles and sliders, bottom Select/Back hints. Everything persists in the
+  save's `options` and applies live; old saves migrate with defaults.
+
 ## v0.7 — Rise-style in-quest menu + HUD
 
 Layout/structure reference only — all art, icons (unicode glyphs), colors and
@@ -271,7 +298,7 @@ tests/smoke.mjs             Node smoke tests for the logic module
 node tests/smoke.mjs
 ```
 
-55 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
+60 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
 damage, stamina spend/regen, dodge i-frames, potions, loot, upgrade costs,
 score, win/lose/enrage thresholds, swing arcs, 8-hunt progression, save
 validation, the v0.3 systems (elemental bonus, part breaks, capture window,
@@ -282,12 +309,14 @@ and save migration), and v0.6 (quest ranks/timer, 3-faint limit, reward
 breakdown, wirebug charges/cooldowns/wirefall, silkbind damage, dog mount
 speed, spiribird stacking/caps, ride gauge/slam), and v0.7 (start-menu
 tab cycling, options validation/save migration/camera factors, 8-slot
-radial layout). All passing at time of
+radial layout), and v0.8 (UI state machine
+transitions, controls-only-while-playing visibility, settings categories,
+quality presets, settings clamp/migration). All passing at time of
 writing (Node 24).
 
 ## Verification status (honest)
 
-- ✅ Logic smoke tests pass (55/55); JS syntax-checked (including the inline
+- ✅ Logic smoke tests pass (60/60); JS syntax-checked (including the inline
   module with its CDN import); DOM id / duplicate-id / import-export
   cross-checks clean; page + module serve with HTTP 200; the pinned
   Three.js CDN URL verified reachable; all 3D model/environment builders
@@ -317,8 +346,9 @@ writing (Node 24).
 - [x] v0.6 — Aokaze Village hub (Quest Board/Canteen/Smithy/Buddy Plaza/Record), wirebug silkbind + wirefall, rideable dog buddy Sora, spiribirds, monster riding, Village/Hub quests with 3-faint limit + timer + rewards breakdown, item wheel + minimap
 - [x] v0.6.1 — full view: edge-to-edge canvas, overlay HUD/hub/touch, safe-area insets, fullscreen toggle with iOS fallback, orientation/visualViewport resize, portrait camera pull-back
 - [x] v0.7 — Rise-style in-quest start menu (Item Pouch/Equipment/Status/Map/Quest Info/Options), segmented HUD with buff/part/faint/wirebug indicators + item slot, 8-slot radial wheel, persisted options
-- [ ] v0.7.1 — balance pass from playtesting; weapon/armor crafting tree view
-- [ ] v0.8 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
+- [x] v0.8 — state-based UI: loading/title screen with buttons, controls only while playing, minimal pause menu, cinematic settings (Graphics/Audio/Controls/Gameplay/Interface) persisted + applied live
+- [ ] v0.8.1 — balance pass from playtesting; weapon/armor crafting tree view
+- [ ] v0.9 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
 - [ ] Later — co-op hunt, daily hunt modifier, leaderboard
 
 ## License

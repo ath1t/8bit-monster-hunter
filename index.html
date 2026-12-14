@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Hunter 3D — Aokaze Village</title>
-<meta name="version" content="0.7">
+<meta name="version" content="0.8">
 <meta name="description" content="Original realistic-styled 3D arena monster hunter in Aokaze Village. Eight quests, wirebug silkbind, rideable dog and cat buddies, spiribirds, monster riding, part breaks, captures and customization.">
 <style>
   :root{
@@ -275,12 +275,99 @@
     #itemSlot{bottom:calc(28px + env(safe-area-inset-bottom))}
     #btnMenu{display:none}
   }
+
+  /* v0.8 state-based UI: title / playing / pause / settings (original art) */
+  :root{--touch-scale:1;--touch-opacity:.9;--hud-scale:1}
+  footer{display:none!important}
+  header h1,header .meta{display:none!important}
+  body:not([data-ui="playing"]) header{display:none!important}
+  body[data-ui="playing"] header{background:none;padding-top:calc(6px + env(safe-area-inset-top))}
+  body[data-ui="playing"] .hud{transform:scale(var(--hud-scale));transform-origin:top left;max-width:430px}
+  #fullscreenBtn,#muteBtn{display:none!important}
+  body:not([data-ui="playing"]) #touch,
+  body:not([data-ui="playing"]) #btnMenu,
+  body:not([data-ui="playing"]) #itemSlot,
+  body:not([data-ui="playing"]) #minimap{display:none!important}
+  #touch{opacity:var(--touch-opacity)}
+  .btns{grid-template-columns:repeat(3,calc(58px * var(--touch-scale)))}
+  .btns button{width:calc(58px * var(--touch-scale));height:calc(58px * var(--touch-scale))}
+  #stick{width:calc(128px * var(--touch-scale));height:calc(128px * var(--touch-scale))}
+  #fpsCounter{position:fixed;z-index:32;right:calc(12px + env(safe-area-inset-right));
+    top:calc(64px + env(safe-area-inset-top));font:700 12px ui-monospace,monospace;color:#bfe9ff;
+    background:rgba(0,0,0,.45);padding:3px 8px;border-radius:6px;display:none;pointer-events:none}
+  body[data-ui="playing"] #fpsCounter.on{display:block}
+  /* title / loading (Limbo-minimal over dark village) */
+  #title{z-index:40;align-items:flex-start;justify-content:center;text-align:left;
+    padding-left:calc(clamp(22px,9vw,130px) + env(safe-area-inset-left));
+    background:linear-gradient(90deg,rgba(4,6,10,.88) 0%,rgba(4,6,10,.55) 46%,rgba(4,6,10,.12) 78%,transparent)}
+  #title .game-title{font-family:Georgia,serif;font-size:clamp(34px,7vw,68px);letter-spacing:.14em;
+    text-transform:uppercase;line-height:1.05;text-shadow:0 4px 26px #000}
+  #title .game-title small{display:block;font-size:clamp(11px,2vw,15px);letter-spacing:.42em;color:var(--muted);margin-top:8px}
+  #loadWrap{width:min(420px,78vw);margin-top:26px}
+  #loadBar{height:5px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden}
+  #loadFill{height:100%;width:8%;background:#fff;border-radius:99px;transition:width .35s ease}
+  #loadText{font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+  .title-btns{display:flex;flex-direction:column;gap:6px;margin-top:30px;align-items:flex-start}
+  .title-btns button,.pause-btns button{background:none;border:none;box-shadow:none;border-radius:0;
+    color:rgba(255,255,255,.55);font-size:clamp(19px,3.4vw,27px);font-weight:800;letter-spacing:.14em;
+    text-transform:uppercase;padding:7px 4px;min-height:48px;text-align:left}
+  .title-btns button:hover,.title-btns button:focus-visible,.title-btns button.sel,
+  .pause-btns button:hover,.pause-btns button:focus-visible,.pause-btns button.sel{
+    color:#fff;outline:none;text-shadow:0 0 18px rgba(255,255,255,.55)}
+  .title-btns button:disabled{color:rgba(255,255,255,.25);cursor:wait;text-shadow:none}
+  /* pause home (Limbo) */
+  #pauseHome{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
+    align-items:flex-start;text-align:left;padding-left:calc(clamp(22px,9vw,130px) + env(safe-area-inset-left))}
+  #pauseHome[hidden],#questMenuPanel[hidden]{display:none!important}
+  #pauseHome h2{font-size:clamp(30px,6vw,52px);letter-spacing:.2em;margin-bottom:22px}
+  .pause-btns{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+  #pause{background:linear-gradient(90deg,rgba(4,6,10,.9),rgba(4,6,10,.55) 55%,rgba(4,6,10,.2))}
+  /* settings (AC-style: left categories, right rows, dark cinematic) */
+  #settings,#howto{z-index:42;justify-content:flex-start;align-items:stretch;text-align:left;
+    padding:calc(18px + env(safe-area-inset-top)) calc(clamp(14px,5vw,64px) + env(safe-area-inset-right))
+            calc(16px + env(safe-area-inset-bottom)) calc(clamp(14px,5vw,64px) + env(safe-area-inset-left));
+    background:linear-gradient(180deg,rgba(5,7,12,.92),rgba(5,7,12,.78) 60%,rgba(5,7,12,.9))}
+  .set-head{display:flex;align-items:center;gap:18px;margin-bottom:18px}
+  .set-head .back{background:none;border:none;box-shadow:none;color:#fff;font-size:15px;
+    letter-spacing:.3em;text-transform:uppercase;padding:10px 4px;min-height:48px}
+  .set-head h2{flex:1;text-align:center;font-size:clamp(18px,3.4vw,26px);letter-spacing:.34em}
+  .set-head .spacer{width:110px}
+  .set-main{display:flex;gap:clamp(14px,4vw,54px);flex:1;min-height:0;width:min(1080px,100%);margin:0 auto}
+  .set-cats{flex:0 0 clamp(150px,26vw,300px);display:flex;flex-direction:column;gap:10px;padding-top:34px}
+  .set-cat{background:rgba(10,12,18,.55);border:1px solid rgba(255,255,255,.35);border-radius:2px;
+    color:#e8e4da;text-align:left;padding:16px 18px;min-height:56px;font-size:16px;letter-spacing:.06em;box-shadow:none}
+  .set-cat.sel{border-color:#fff;color:#fff;background:rgba(0,0,0,.75);
+    box-shadow:0 0 0 1px #fff,0 0 22px rgba(255,255,255,.45)}
+  .set-body{flex:1;min-width:0;overflow-y:auto;overscroll-behavior:contain;
+    background:rgba(8,10,16,.72);border:1px solid rgba(255,255,255,.14);padding:18px 20px}
+  .set-body h3{font-size:13px;letter-spacing:.34em;text-transform:uppercase;color:#cfc9ba;
+    border-bottom:1px solid rgba(255,255,255,.3);padding-bottom:10px;margin:4px 0 14px}
+  .set-row{display:flex;align-items:center;gap:14px;border:1px solid rgba(255,255,255,.35);
+    border-radius:2px;padding:12px 16px;margin-bottom:10px;min-height:58px;background:rgba(0,0,0,.35)}
+  .set-row:focus-within{border-color:#fff;box-shadow:0 0 0 1px #fff,0 0 16px rgba(255,255,255,.35)}
+  .set-row .grow{flex:1;min-width:0}.set-row small{display:block;color:var(--muted);margin-top:2px}
+  .set-row .val{font-weight:700;min-width:74px;text-align:right}
+  .set-row button{background:none;border:1px solid rgba(255,255,255,.4);border-radius:2px;box-shadow:none;
+    min-width:48px;min-height:48px;padding:8px 12px;color:#fff}
+  .set-row input[type=range]{flex:0 1 220px;accent-color:#fff;height:48px}
+  .set-hints{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;padding-top:16px;
+    font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:#cfc9ba}
+  .set-hints b{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;
+    border:1px solid rgba(255,255,255,.5);border-radius:50%;margin-right:8px;color:#fff}
+  #howto .how-body{width:min(760px,100%);margin:0 auto;overflow-y:auto;line-height:1.75;color:#e8e4da}
+  @media (max-width:640px){
+    .set-main{gap:10px}.set-cats{flex-basis:118px;padding-top:8px}
+    .set-cat{padding:12px 10px;font-size:13.5px;min-height:52px}
+    .set-body{padding:12px}.set-row{flex-wrap:wrap;padding:10px 12px}
+    .set-row input[type=range]{flex:1 1 100%}
+    .set-head .spacer{display:none}
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
 </head>
-<body>
+<body data-ui="title">
 <header>
   <h1><span class="bit">Monster Hunter</span> 3D<small>Aokaze Village · silk &amp; dango</small></h1>
   <div class="hud" aria-label="Health and stamina">
@@ -317,12 +404,59 @@
     <canvas id="minimap" width="264" height="152" aria-label="Minimap"></canvas>
     <div id="prompt" hidden></div>
     <div id="itemWheel" hidden aria-label="Item wheel"></div>
-    <div id="glFallback">
+    <div id="glFallback" hidden>
       <h2>Loading 3D…</h2>
       <p id="glFallbackText">Fetching the Three.js engine from CDN. This version needs an internet connection and WebGL.</p>
     </div>
 
-    <section class="overlay" id="menu">
+
+    <section class="overlay" id="title" aria-label="Title screen">
+      <div class="game-title">Monster Hunter 3D<small>Aokaze Village · silk &amp; dango</small></div>
+      <div id="loadWrap"><div id="loadBar"><div id="loadFill"></div></div>
+        <div id="loadText">Loading village…</div></div>
+      <nav class="title-btns" aria-label="Title menu">
+        <button id="continueBtn" disabled>Continue</button>
+        <button id="questBoardBtn" disabled>Quest Board</button>
+        <button id="titleSettingsBtn">Settings</button>
+        <button id="howBtn">How to Play</button>
+      </nav>
+    </section>
+
+    <section class="overlay" id="settings" hidden aria-label="Settings">
+      <div class="set-head">
+        <button class="back" id="settingsBack">← Settings</button>
+        <h2>Monster Hunter 3D</h2><div class="spacer"></div>
+      </div>
+      <div class="set-main">
+        <nav class="set-cats" id="settingsCats" aria-label="Settings categories"></nav>
+        <div class="set-body" id="settingsBody"></div>
+      </div>
+      <div class="set-hints"><span><b>A</b>Select</span><span><b>B</b>Back</span>
+        <span><b>↕</b>Category</span><span><b>◂▸</b>Adjust</span></div>
+    </section>
+
+    <section class="overlay" id="howto" hidden aria-label="How to play">
+      <div class="set-head">
+        <button class="back" id="howBack">← How to Play</button>
+        <h2>Monster Hunter 3D</h2><div class="spacer"></div>
+      </div>
+      <div class="how-body">
+        <p><b>Goal:</b> clear Village Quests 1–4, then Hub Quests 5–8. Slay or capture each
+        monster before the timer ends; 3 faints fails the quest.</p>
+        <p><b>Touch:</b> joystick moves; ATK / HVY / ROLL / SILK / SILK ATK / MOUNT / ITEM act.
+        Control buttons only appear while playing — pause with the small MENU button.</p>
+        <p><b>Keyboard:</b> WASD/arrows move · J attack · K heavy (bow: hold to charge) ·
+        L roll · C wirebug zip / wirefall · V silkbind attack · G mount Sora or ride a glowing
+        monster (G again to slam) · E item · F radial wheel (1–8) · H potion · Q swap weapon ·
+        Esc/P pause menu.</p>
+        <p><b>Systems:</b> dodge through red telegraphs, break head/tail parts, capture limping
+        monsters, eat a canteen meal, mind sharpness, match elemental weaknesses, gather
+        spiribirds, and spend materials at the Smithy. Progress and settings save in this browser.</p>
+      </div>
+      <div class="set-hints"><span><b>B</b>Back</span></div>
+    </section>
+
+    <section class="overlay" id="menu" hidden>
       <h2>Aokaze Village</h2>
       <p>Wind, silk and dango beneath the pine ridge. Take a quest from the board, eat at the
          canteen, forge at the smithy, and visit Miso &amp; Sora at Buddy Plaza. Village Quests
@@ -333,6 +467,7 @@
         <button class="hub-tab" data-hub="smithy">Smithy</button>
         <button class="hub-tab" data-hub="buddy">Buddy Plaza</button>
         <button class="hub-tab" data-hub="record">Hunter Record</button>
+        <button class="hub-tab" id="hubSettingsBtn">⚙ Settings</button>
       </nav>
 
       <div class="hub-panel active" id="hub-quest">
@@ -414,8 +549,17 @@
       </div>
     </section>
 
-    <section class="overlay" id="pause" hidden aria-label="Start menu">
-      <div class="start-menu">
+    <section class="overlay" id="pause" hidden aria-label="Pause menu">
+      <div id="pauseHome">
+        <h2>MENU</h2>
+        <nav class="pause-btns" aria-label="Pause">
+          <button id="pauseResume" class="sel">Resume</button>
+          <button id="pauseQuestBtn">Quest Menu</button>
+          <button id="pauseSettingsBtn">Settings</button>
+          <button id="pauseVillageBtn">Return to Village</button>
+        </nav>
+      </div>
+      <div class="start-menu" id="questMenuPanel" hidden>
         <nav class="menu-tabs" aria-label="Start menu sections">
           <h2>Start Menu</h2>
           <div id="menuTabList"></div>
@@ -430,6 +574,7 @@
   </div>
 </main>
 
+<div id="fpsCounter" aria-label="Frames per second">-- FPS</div>
 <div id="itemSlot" aria-label="Selected item"><div class="ic" id="itemSlotIcon">✚</div><div class="nm" id="itemSlotName">Potion</div><div class="ct" id="itemSlotCount">×3</div></div>
 <button id="btnMenu" aria-label="Open start menu">☰ MENU</button>
 <div id="touch" aria-label="Touch controls">
@@ -459,6 +604,15 @@
   Full view: the arena fills the screen — ⛶ toggles fullscreen (on iPhone Safari, use Share → Add to Home Screen for true fullscreen). The 3D engine (Three.js) loads from a CDN, so this version needs internet + WebGL.
 </footer>
 
+<script>
+  // Loading progress while the module + Three.js CDN import runs.
+  window.__loadPct = 8;
+  window.__loadTimer = setInterval(() => {
+    window.__loadPct = Math.min(88, window.__loadPct + 4 + Math.random() * 7);
+    var f = document.getElementById('loadFill');
+    if (f) f.style.width = window.__loadPct + '%';
+  }, 180);
+</script>
 <script type="module">
 import {
   MONSTERS, BLADES, BOWS, ARMORS, HUNTER, clamp, calcDamage, monsterDamage,
@@ -478,6 +632,8 @@ import {
   RIDE, addRideGauge, isRideable, rideSlamDamage,
   MENU_TABS, nextMenuTab, CAMERA_DISTANCES, cameraFactor, nextCameraDistance,
   RADIAL_SLOTS, radialSlot,
+  uiTransition, visibleUi, SETTINGS_CATEGORIES, nextSettingsCategory,
+  QUALITY_PRESETS, qualityPreset, nextQuality, fovFactor,
 } from './game-logic.js';
 
 const W = 960, H = 540;
@@ -496,15 +652,18 @@ let THREE = null;
 try {
   THREE = await import('three');
 } catch (err) {
+  $('glFallback').hidden = false;
   $('glFallbackText').textContent =
     'Could not load the Three.js 3D engine from the CDN. Check your internet connection and reload. ' +
     'The game systems are intact, but the 3D arena cannot start without the engine.';
+  $('loadText').textContent = 'Engine failed to load — check connection';
 }
 
 // ---------- audio (chiptune bleeps, no assets) ----------
 let audioCtx = null;
 function beep(freq, dur = 0.09, type = 'square', vol = 0.05, slide = 0) {
   if (save.muted) return;
+  vol *= (save.options.sfxVolume ?? 80) / 100; if (vol <= 0) return;
   try {
     audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -552,6 +711,8 @@ const ARENAS = [
   { ground:'#33231f', dark:'#261a16', prop:'#57392e', accent:'#ff7a3c' },
 ];
 let mode = 'menu'; // menu | hunt | loot | end | pause
+let uiState = 'title'; let glReady = false; // title | village | playing | paused | settings | howto | loot | end
+let settingsReturn = 'title', settingsCat = 'graphics', howReturn = 'title';
 let huntIndex = 0, runScore = 0, huntTime = 0, shake = 0, bannerT = 0;
 let hunter, monster, companion, dog, arrows, shots, telegraphs, zones, strikes, particles, floaters;
 let wirebug = createWirebugState(), spiribirds = [], birdCounts = {}, rideGauge = 0;
@@ -594,7 +755,7 @@ function startHunt(i) {
     parts: { head: { hp: partMaxHp(def.hp, 'head'), broken: false },
              tail: { hp: partMaxHp(def.hp, 'tail'), broken: false } } };
   arrows = []; shots = []; telegraphs = []; zones = []; strikes = []; particles = []; floaters = [];
-  mode = 'hunt'; showOnly(null);
+  mode = 'hunt'; setUi(uiTransition(uiState, 'startQuest') === 'playing' ? 'playing' : 'playing'); showOnly(null);
   const q = questInfo(i);
   banner(`${def.name}`, `${q.board} ${q.stars} — ${def.title} · Weak to ${def.weakness} · ${MEALS.find(m => m.id === selectedMeal).name} · ${FAINT_LIMIT} faints`);
   sfx.roar(); updateHud();
@@ -605,10 +766,17 @@ function banner(main, sub) {
   b.hidden = false; bannerT = 2.2;
 }
 function showOnly(id) {
-  for (const o of ['menu', 'loot', 'end', 'pause']) $(o).hidden = o !== id;
+  for (const o of ['title', 'menu', 'loot', 'end', 'pause', 'settings', 'howto']) $(o).hidden = o !== id;
   if (id === 'menu') refreshMenu();
 }
-function toMenu() { mode = 'menu'; riding = null; showOnly('menu'); updateHud(); }
+function setUi(state) {
+  uiState = state;
+  document.body.dataset.ui = state;
+  const v = visibleUi(state);
+  $('touch').style.visibility = v.controls ? '' : 'hidden';
+  updateHud();
+}
+function toMenu() { mode = 'menu'; riding = null; setUi('village'); showOnly('menu'); updateHud(); }
 function spawnSpiribirds() {
   spiribirds = [];
   const spots = [[120,120],[840,110],[150,430],[820,430],[480,90],[90,270],[870,270],[480,470]];
@@ -622,8 +790,11 @@ function setPrompt(text) {
 }
 
 // ---------- combat helpers ----------
-function floater(x, y, text, color = '#ffd166') { floaters.push({ x, y, text, color, t: 0 }); }
+function floater(x, y, text, color = '#ffd166') {
+  if (!save.options.damageNumbers && /^-?\d+$/.test(String(text))) return;
+  floaters.push({ x, y, text, color, t: 0 }); }
 function burst(x, y, color, n = 10, speed = 130) {
+  n = Math.max(1, Math.round(n * qualityPreset(save.options.quality).particles));
   for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random());
     particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: .45, color }); }
 }
@@ -1346,7 +1517,7 @@ function onWin(captured = false) {
   save.bestScore = Math.max(save.bestScore, runScore); persist();
     captured ? sfx.capture() : sfx.win(); burst(monster.x, monster.y, captured ? '#57cc5e' : '#ffd166', 42, 260);
   if (isCampaignComplete(huntIndex + 1)) {
-    mode = 'end';
+    mode = 'end'; setUi('end');
     $('endTitle').textContent = `Victory! All ${MONSTERS.length} hunts cleared`;
     $('endText').textContent = `${monster.def.name} ${captured ? 'captured' : 'carved'}: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
       `Quest rewards +${rewards.total} (base ${rewards.base}` +
@@ -1357,7 +1528,7 @@ function onWin(captured = false) {
     $('retryBtn').textContent = 'Hunt again';
     showOnly('end');
   } else {
-    mode = 'loot';
+    mode = 'loot'; setUi('loot');
     $('lootTitle').textContent = captured ? `Quest complete — ${monster.def.name} captured!` : `Quest complete — ${monster.def.name} carved!`;
     $('lootText').textContent = `Loot: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
       `Run ${runScore}. Visit the smithy, then hunt ${MONSTERS[nxt].name}.`;
@@ -1387,7 +1558,7 @@ function onFaint() {
   sfx.lose(); updateHud();
 }
 function onLose(reason = 'faints') {
-  mode = 'end'; riding = null; setPrompt(null); sfx.lose();
+  mode = 'end'; setUi('end'); riding = null; setPrompt(null); sfx.lose();
   save.bestScore = Math.max(save.bestScore, runScore); persist();
   $('endTitle').textContent = reason === 'time' ? 'Quest time expired…' : 'Quest failed…';
   $('endText').textContent = reason === 'time'
@@ -2089,6 +2260,7 @@ function init3D() {
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   } catch (err) {
+    $('glFallback').hidden = false;
     $('glFallbackText').textContent =
       'WebGL is not available in this browser, so the 3D arena cannot start. ' +
       'Try a modern browser with hardware acceleration enabled.';
@@ -2108,7 +2280,8 @@ function init3D() {
   hemiLight = new THREE.HemisphereLight(0xcfe8ff, 0x4a5c3a, 0.85); scene.add(hemiLight);
   sunLight = new THREE.DirectionalLight(0xfff2d8, 2.6);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(1024, 1024);
+  const _q = qualityPreset(save.options.quality);
+  sunLight.shadow.mapSize.set(_q.shadowMap, _q.shadowMap);
   Object.assign(sunLight.shadow.camera, { left: -30, right: 30, top: 24, bottom: -24, near: 2, far: 80 });
   sunLight.shadow.bias = -0.0006;
   scene.add(sunLight); scene.add(sunLight.target);
@@ -2203,7 +2376,7 @@ function init3D() {
   }
   document.addEventListener('fullscreenchange', resize3D);
   document.addEventListener('webkitfullscreenchange', resize3D);
-  $('glFallback').hidden = true;
+  $('glFallback').hidden = true; glReady = true;
 }
 function viewportSize() {
   const vv = window.visualViewport;
@@ -2215,11 +2388,11 @@ function viewportSize() {
 function resize3D() {
   if (!renderer || !camera) return;
   const { w, h } = viewportSize();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityPreset(save.options.quality).pixelRatio));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   // Portrait phones get a wider FOV + pulled-back camera; landscape/desktop keep 52°.
-  camera.fov = camera.aspect < 0.8 ? 72 : camera.aspect < 1.15 ? 62 : 52;
+  camera.fov = (camera.aspect < 0.8 ? 72 : camera.aspect < 1.15 ? 62 : 52) * fovFactor(save.options);
   viewScale = camera.aspect < 0.8 ? 1.5 : camera.aspect < 1.15 ? 1.25 : 1;
   camera.updateProjectionMatrix();
 }
@@ -2242,7 +2415,7 @@ function applyMood(i) {
   if (ambientPoints) {
     const cols = { snowfield: 0xffffff, swamp: 0xd8ff9a, desert: 0xf0d8a3, volcano: 0xff9a4c };
     ambientPoints.material.color.set(cols[MONSTERS[i]?.biome] ?? 0xfff2c8);
-    ambientPoints.material.opacity = MONSTERS[i]?.biome ? 0.85 : 0.35;
+    ambientPoints.material.opacity = (MONSTERS[i]?.biome ? 0.85 : 0.35) * qualityPreset(save.options.quality).ambient;
   }
 }
 function rebuildCharacterRigs() {
@@ -2606,8 +2779,9 @@ function updateHud() {
   $('itemSlotIcon').textContent = item.icon;
   $('itemSlotName').textContent = item.label;
   $('itemSlotCount').textContent = `×${count}`;
-  $('itemSlot').style.display = (mode === 'hunt' || mode === 'pause') ? 'block' : 'none';
-  $('btnMenu').style.display = (mode === 'hunt' || mode === 'pause') ? '' : 'none';
+  $('itemSlot').style.display = uiState === 'playing' ? 'block' : 'none';
+  $('btnMenu').style.display = uiState === 'playing' ? '' : 'none';
+  document.querySelector('.bar-row:has(#monFill)')?.style.setProperty('display', save.options.monsterBar ? '' : 'none');
   $('faintIcons').textContent = '♥'.repeat(Math.max(0, FAINT_LIMIT - faintsThisQuest)) +
     '♡'.repeat(Math.min(FAINT_LIMIT, faintsThisQuest));
   if (monster?.parts) {
@@ -2631,7 +2805,7 @@ function updateHud() {
 }
 function drawMinimap() {
   const cv = $('minimap'); if (!cv) return;
-  cv.style.display = (mode === 'hunt' || mode === 'pause') ? 'block' : 'none';
+  cv.style.display = (uiState === 'playing' && save.options.minimap) ? 'block' : 'none';
   if (cv.style.display === 'none') return;
   drawMap(cv, false);
 }
@@ -2793,18 +2967,27 @@ $('nextBtn').onclick = () => { const n = nextHunt(huntIndex); if (n !== null) st
 $('lootMenuBtn').onclick = toMenu;
 $('endMenuBtn').onclick = toMenu;
 $('pauseMenuBtn').onclick = toMenu;
+$('pauseResume').onclick = () => closeStartMenu();
+$('pauseQuestBtn').onclick = () => showQuestMenu();
+$('pauseVillageBtn').onclick = toMenu;
+$('pauseSettingsBtn').onclick = () => openSettings('paused');
 $('retryBtn').onclick = () => { if (mode === 'end' && isCampaignComplete(huntIndex + 1) && hunter.hp > 0) runScore = 0; startHunt(huntIndex); };
 // ---------- v0.7: Rise-style in-quest start menu ----------
 function openStartMenu(tab) {
   if (mode !== 'hunt' && mode !== 'pause') return;
-  if (tab) menuTab = tab;
   mode = 'pause'; keys.clear(); joy.x = 0; joy.y = 0;
   $('itemWheel').hidden = true; itemWheelT = 0;
-  showOnly('pause'); renderStartMenu(); updateHud();
+  setUi('paused'); showOnly('pause');
+  if (tab) { menuTab = tab; showQuestMenu(); }
+  else { $('pauseHome').hidden = false; $('questMenuPanel').hidden = true; }
+  updateHud();
+}
+function showQuestMenu() {
+  $('pauseHome').hidden = true; $('questMenuPanel').hidden = false; renderStartMenu();
 }
 function closeStartMenu() {
   if (mode !== 'pause') return;
-  mode = 'hunt'; showOnly(null); updateHud();
+  mode = 'hunt'; setUi('playing'); showOnly(null); updateHud();
 }
 function togglePause() {
   if (mode === 'hunt') openStartMenu();
@@ -2879,15 +3062,9 @@ function renderStartMenu() {
       kv('Score', `${runScore} (best ${save.bestScore})`);
   } else if (menuTab === 'options') {
     const cam = CAMERA_DISTANCES.find(c => c.id === save.options.camera);
-    html = `<h3>Options</h3><p class="sub">Saved in this browser and applied immediately.</p>
-      <div class="opt-row"><div class="grow"><b>Sound</b><small>Chiptune effects on or off.</small></div>
-        <button id="optSound">${save.muted ? 'Off' : 'On'}</button></div>
-      <div class="opt-row"><div class="grow"><b>Camera distance</b><small>Follow-camera pull-back in quests.</small></div>
-        <button id="optCamera">${cam.label}</button></div>
-      <div class="opt-row"><div class="grow"><b>HUD</b><small>Show or hide bars, minimap and item slot. MENU stays visible.</small></div>
-        <button id="optHud">${save.options.hud ? 'Shown' : 'Hidden'}</button></div>
-      <div class="opt-row"><div class="grow"><b>Fullscreen</b><small>Full-view arena; iPhone Safari may need Add to Home Screen.</small></div>
-        <button id="optFullscreen">Toggle ⛶</button></div>`;
+    html = `<h3>Options</h3><p class="sub">Graphics, audio, controls, gameplay and interface settings.</p>
+      <div class="opt-row"><div class="grow"><b>Settings</b><small>Quality, FOV, volume, touch controls, HUD and more.</small></div>
+        <button id="optSound">Open Settings ›</button></div>`;
   }
   body.innerHTML = html;
   body.querySelectorAll('[data-pouch-select]').forEach(b => b.onclick = () => {
@@ -2895,7 +3072,7 @@ function renderStartMenu() {
   body.querySelectorAll('[data-pouch-use]').forEach(b => b.onclick = () => {
     selectedItem = Number(b.dataset.pouchUse); closeStartMenu(); useItem(); });
   if (menuTab === 'map') drawMap($('bigMap'), true);
-  const os = $('optSound'); if (os) os.onclick = () => { save.muted = !save.muted; persist(); renderStartMenu(); updateHud(); };
+  const os = $('optSound'); if (os) os.onclick = () => openSettings('paused');
   const oc = $('optCamera'); if (oc) oc.onclick = () => {
     save.options.camera = nextCameraDistance(save.options.camera); persist(); renderStartMenu(); };
   const oh = $('optHud'); if (oh) oh.onclick = () => {
@@ -2903,8 +3080,130 @@ function renderStartMenu() {
   const of = $('optFullscreen'); if (of) of.onclick = toggleFullscreen;
 }
 function applyOptions() {
-  document.body.classList.toggle('hud-off', !save.options.hud);
+  const o = save.options;
+  document.body.classList.toggle('hud-off', !o.hud);
+  document.documentElement.style.setProperty('--touch-scale', o.touchSize / 100);
+  document.documentElement.style.setProperty('--touch-opacity', o.touchOpacity / 100);
+  document.documentElement.style.setProperty('--hud-scale', o.hudScale / 100);
+  $('fpsCounter').classList.toggle('on', !!o.fps);
+  if (renderer && sunLight) {
+    const q = qualityPreset(o.quality);
+    if (sunLight.shadow.mapSize.x !== q.shadowMap) {
+      sunLight.shadow.mapSize.set(q.shadowMap, q.shadowMap);
+      if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+    }
+    moodIndex = -1; applyMood(huntIndex); // ambient opacity follows quality
+  }
+  resize3D(); updateHud();
 }
+// ---------- v0.8 title / settings / how-to ----------
+function hasSave() {
+  return save.bestScore > 0 || save.huntsCleared > 0 || save.unlockedHunt > 0 || save.materials > 0;
+}
+function finishLoading() {
+  clearInterval(window.__loadTimer);
+  $('loadFill').style.width = '100%';
+  $('loadText').textContent = glReady ? 'Ready' : 'Engine unavailable';
+  $('continueBtn').disabled = !glReady;
+  $('continueBtn').hidden = !hasSave();
+  $('questBoardBtn').disabled = !glReady;
+  $('questBoardBtn').classList.toggle('sel', !hasSave());
+  $('continueBtn').classList.toggle('sel', hasSave());
+}
+function openSettings(from) {
+  settingsReturn = from;
+  setUi('settings'); showOnly('settings'); renderSettings();
+}
+function closeSettings() {
+  if (settingsReturn === 'paused') { setUi('paused'); showOnly('pause');
+    $('pauseHome').hidden = false; $('questMenuPanel').hidden = true; }
+  else if (settingsReturn === 'village') { setUi('village'); showOnly('menu'); }
+  else { setUi('title'); showOnly('title'); }
+  updateHud();
+}
+function openHowto(from) { howReturn = from; setUi('howto'); showOnly('howto'); }
+function closeHowto() {
+  if (howReturn === 'paused') { setUi('paused'); showOnly('pause'); }
+  else { setUi('title'); showOnly('title'); }
+}
+function setRow(label, sub, controlHtml) {
+  return `<div class="set-row"><div class="grow"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</div>${controlHtml}</div>`;
+}
+function cycleBtn(id, value) { return `<button id="${id}" aria-label="Change">‹</button><span class="val">${value}</span><button id="${id}Next" aria-label="Change">›</button>`; }
+function slider(id, min, max, val, unit = '%') {
+  return `<input type="range" id="${id}" min="${min}" max="${max}" step="1" value="${val}" aria-label="${id}">
+          <span class="val" id="${id}Val">${val}${unit}</span>`;
+}
+function toggleBtn(id, on) { return `<button id="${id}">‹ ${on ? 'On' : 'Off'} ›</button>`; }
+function renderSettings() {
+  const cats = $('settingsCats'); cats.innerHTML = '';
+  for (const c of SETTINGS_CATEGORIES) {
+    const b = document.createElement('button');
+    b.className = 'set-cat' + (c.id === settingsCat ? ' sel' : '');
+    b.textContent = c.label;
+    b.onclick = () => { settingsCat = c.id; renderSettings(); };
+    cats.appendChild(b);
+  }
+  const o = save.options, q = qualityPreset(o.quality);
+  let html = '';
+  if (settingsCat === 'graphics') {
+    html = `<h3>Display</h3>` +
+      setRow('Overall Quality', 'Pixel ratio, shadows and particles.', cycleBtn('setQuality', q.label)) +
+      setRow('Field of View', 'Camera width.', slider('setFov', 80, 120, o.fov)) +
+      setRow('Display Mode', 'Full-view arena; iPhone Safari may need Add to Home Screen.',
+        `<button id="setFullscreen">${document.fullscreenElement ? 'Fullscreen' : 'Windowed'} ▾</button>`) +
+      `<h3>Quality Presets</h3>` +
+      setRow('Preset Detail', `Pixel ratio ×${q.pixelRatio} · shadow ${q.shadowMap}px · particles ${Math.round(q.particles * 100)}%`,
+        `<span class="val">${q.label}</span>`);
+  } else if (settingsCat === 'audio') {
+    html = `<h3>Audio</h3>` +
+      setRow('SFX Volume', 'Chiptune effect loudness.', slider('setVolume', 0, 100, o.sfxVolume)) +
+      setRow('Mute', 'Silence all effects.', toggleBtn('setMute', save.muted));
+  } else if (settingsCat === 'controls') {
+    const cam = CAMERA_DISTANCES.find(c => c.id === o.camera);
+    html = `<h3>Controls</h3>` +
+      setRow('Touch Button Size', 'Joystick and action buttons.', slider('setTouchSize', 80, 130, o.touchSize)) +
+      setRow('Touch Button Opacity', 'See-through controls while playing.', slider('setTouchOpacity', 40, 100, o.touchOpacity)) +
+      setRow('Camera Distance', 'Follow-camera pull-back.', cycleBtn('setCamera', cam.label));
+  } else if (settingsCat === 'gameplay') {
+    html = `<h3>Gameplay</h3>` +
+      setRow('Damage Numbers', 'Floating hit values.', toggleBtn('setDmgNum', o.damageNumbers)) +
+      setRow('Minimap', 'Arena map while playing.', toggleBtn('setMinimap', o.minimap)) +
+      setRow('Monster Bar', 'Monster HP in the HUD.', toggleBtn('setMonBar', o.monsterBar));
+  } else {
+    html = `<h3>Interface</h3>` +
+      setRow('HUD Scale', 'Health/stamina panel size.', slider('setHudScale', 80, 130, o.hudScale)) +
+      setRow('HUD', 'Show bars, minimap and item slot while playing.', toggleBtn('setHud', o.hud)) +
+      setRow('FPS Counter', 'Frames per second, top-right.', toggleBtn('setFps', o.fps));
+  }
+  $('settingsBody').innerHTML = html;
+  const saveOpt = (fn) => () => { fn(); persist(); applyOptions(); renderSettings(); };
+  const bindCycle = (id, fn) => { const a = $(id), b = $(id + 'Next');
+    if (a) a.onclick = saveOpt(fn); if (b) b.onclick = saveOpt(fn); };
+  const bindToggle = (id, fn) => { const a = $(id); if (a) a.onclick = saveOpt(fn); };
+  const bindSlider = (id, key) => { const el = $(id); if (!el) return;
+    el.oninput = () => { save.options[key] = Number(el.value);
+      $(id + 'Val').textContent = el.value + '%'; persist(); applyOptions(); }; };
+  bindCycle('setQuality', () => { save.options.quality = nextQuality(save.options.quality); });
+  bindCycle('setCamera', () => { save.options.camera = nextCameraDistance(save.options.camera); });
+  bindToggle('setMute', () => { save.muted = !save.muted; });
+  bindToggle('setDmgNum', () => { save.options.damageNumbers = !save.options.damageNumbers; });
+  bindToggle('setMinimap', () => { save.options.minimap = !save.options.minimap; });
+  bindToggle('setMonBar', () => { save.options.monsterBar = !save.options.monsterBar; });
+  bindToggle('setHud', () => { save.options.hud = !save.options.hud; });
+  bindToggle('setFps', () => { save.options.fps = !save.options.fps; });
+  bindSlider('setFov', 'fov'); bindSlider('setVolume', 'sfxVolume');
+  bindSlider('setTouchSize', 'touchSize'); bindSlider('setTouchOpacity', 'touchOpacity');
+  bindSlider('setHudScale', 'hudScale');
+  const fs = $('setFullscreen'); if (fs) fs.onclick = async () => { await toggleFullscreen(); renderSettings(); };
+}
+$('settingsBack').onclick = closeSettings;
+$('howBack').onclick = closeHowto;
+$('continueBtn').onclick = () => toMenu();
+$('questBoardBtn').onclick = () => toMenu();
+$('titleSettingsBtn').onclick = () => openSettings('title');
+$('hubSettingsBtn').onclick = () => openSettings('village');
+$('howBtn').onclick = () => openHowto('title');
 async function toggleFullscreen() {
   const el = document.documentElement;
   try {
@@ -2937,8 +3236,24 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
   if (e.repeat) return;
-  if (mode === 'pause') { // start menu: tab navigation only, game stays paused
-    if (k === 'escape' || k === 'p') closeStartMenu();
+  if (uiState === 'settings') {
+    if (k === 'escape' || k === 'b') closeSettings();
+    else if (k === 'arrowdown') { settingsCat = nextSettingsCategory(settingsCat, 1); renderSettings(); }
+    else if (k === 'arrowup') { settingsCat = nextSettingsCategory(settingsCat, -1); renderSettings(); }
+    return;
+  }
+  if (uiState === 'howto') { if (k === 'escape' || k === 'b') closeHowto(); return; }
+  if (uiState === 'title') {
+    if (k === 'enter' && glReady) toMenu();
+    return;
+  }
+  if (mode === 'pause') { // pause: Limbo home or quest-menu tabs, game stays paused
+    if (!$('pauseHome').hidden) {
+      if (k === 'escape' || k === 'p' || k === 'enter') closeStartMenu();
+      return;
+    }
+    if (k === 'escape') { $('pauseHome').hidden = false; $('questMenuPanel').hidden = true; return; }
+    if (k === 'p') closeStartMenu();
     else if (k === 'tab') setMenuTab(nextMenuTab(menuTab, e.shiftKey ? -1 : 1));
     else if (k === 'arrowdown' || k === 'arrowright') setMenuTab(nextMenuTab(menuTab, 1));
     else if (k === 'arrowup' || k === 'arrowleft') setMenuTab(nextMenuTab(menuTab, -1));
@@ -3002,9 +3317,13 @@ bindBtn('btnSilkAtk', silkbindAttack);
 bindBtn('btnMount', mountToggle);
 
 // ---------- main loop ----------
-let last = performance.now();
+let last = performance.now(), fpsFrames = 0, fpsTime = 0;
 function frame(now) {
-  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  const rawDt = (now - last) / 1000;
+  const dt = Math.min(0.033, rawDt); last = now;
+  if (save.options.fps) { fpsFrames++; fpsTime += rawDt;
+    if (fpsTime >= 0.5) { $('fpsCounter').textContent = `${Math.round(fpsFrames / fpsTime)} FPS`;
+      fpsFrames = 0; fpsTime = 0; } }
   update(dt); sync3D(dt);
   requestAnimationFrame(frame);
 }
@@ -3024,7 +3343,7 @@ monster = { def: MONSTERS[huntIndex], x: W/2, y: 150, hp: MONSTERS[huntIndex].hp
   parts: { head: { hp: 1, broken: false }, tail: { hp: 1, broken: false } } };
 arrows = shots = telegraphs = zones = strikes = particles = floaters = [];
 init3D();
-applyOptions(); refreshMenu(); updateHud();
+applyOptions(); refreshMenu(); setUi('title'); showOnly('title'); updateHud(); finishLoading();
 requestAnimationFrame(frame);
 
 </script>
