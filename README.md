@@ -1,5 +1,7 @@
 # Monster Hunter 3D — Aokaze Village
 
+**▶ Play now: https://ath1t.github.io/8bit-monster-hunter/** · v0.8 · 8 hunts · Blade + Bow · Wirebug · Rideable buddies · Touch + keyboard
+
 An original, realistic-styled **3D** arena monster hunter that runs in the
 browser, structured as a Japanese-inspired village hub — **Aokaze Village** —
 with quest boards, a canteen, a smithy and Buddy Plaza. Third-person follow camera, articulated low-poly models with PBR
@@ -213,7 +215,8 @@ and number here is original.
   mid-telegraph); works best when it's facing you, less well when enraged.
 
 Items (potion / flash bomb / capture kit / whetstone) share one slot:
-cycle with `F` (touch: `NEXT`), use with `E` (touch: the item button).
+pick with the radial wheel (`F` / touch `ITEMS`), use with `E`
+(touch: the item button).
 
 ## Weapons
 
@@ -243,8 +246,8 @@ and an 8-tier element track (fire / ice / thunder, switchable for free).
 | Silkbind attack | `V` | `SILK ATK` |
 | Mount Sora / ride monster / slam | `G` | `MOUNT` |
 | Swap blade/bow | `Q` | `WPN` |
-| Start menu (pauses) | `Esc` / `P`, then `Tab`/arrows for sections | `☰ MENU` or header `MENU` |
-| Fullscreen | `Shift`+`F` | `⛶` (header) |
+| Pause menu (settings, quest menu) | `Esc` / `P` | Small pause button (only button besides controls while playing) |
+| Fullscreen | `Shift`+`F`, or Settings → Graphics → Display Mode | Settings → Graphics → Display Mode |
 
 Stamina pays for attacks, rolls and charged shots, and refills after a short
 delay. Per quest you carry 3 potions, 2 flash bombs, 2 capture kits and a
