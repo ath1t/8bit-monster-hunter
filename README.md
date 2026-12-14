@@ -1,6 +1,6 @@
 # Monster Hunter 3D — Aokaze Village
 
-**▶ Play now: https://ath1t.github.io/8bit-monster-hunter/** · v0.8 · 8 hunts · Blade + Bow · Wirebug · Rideable buddies · Touch + keyboard
+**▶ Play now: https://ath1t.github.io/8bit-monster-hunter/** · v0.9 · 8 hunts · Blade + Bow · Wirebug · Rideable buddies · Touch + keyboard
 
 An original, realistic-styled **3D** arena monster hunter that runs in the
 browser, structured as a Japanese-inspired village hub — **Aokaze Village** —
@@ -42,6 +42,32 @@ the third faint (or an expired timer) fails the quest. Clear all eight to win:
 Red (or blue, for lightning) indicators telegraph every big attack — dodge-roll
 through them: your roll has i-frames. Carve loot after each hunt and spend
 materials on blade, bow, armor and element upgrades.
+
+## v0.9 — MOBA-style playing controls
+
+Layout reference from Thio's Mobile Legends screenshot only — original icons,
+art and code; no copied assets. While playing (landscape-first):
+
+- **Floating joystick** bottom-left: the stick origin lands where your thumb
+  touches in the left zone, knob follows with a deadzone, and it fades back
+  to its resting spot on release. Multi-touch tracked by pointer, so skills
+  fire while moving.
+- **One large Attack button** anchored bottom-right, with **Heavy, Roll,
+  Wirebug, Silkbind, Mount and Item** arcing up/left around it — each with
+  an icon, label, pressed feedback, charge/count badges, and a **radial
+  cooldown sweep** (attack cooldown, roll stamina, wirebug recharge, ride
+  gauge, empty items). Mount glows when the monster is rideable. Small
+  WPN / ITEMS utility buttons sit above the arc.
+- **Minimap top-left**, quest timer + faints top-centre, score/materials
+  top-right, small pause button in the corner.
+- **Floating HP bars** over hunter (with stamina), monster and both buddies,
+  projected from the 3D scene with name + level labels.
+- **Bottom-centre quick slots**: Potion / Flash / Capture — tap to use,
+  with counts; selected item highlighted.
+- Portrait scales the arc and quick slots up clear of the joystick;
+  safe-area insets respected; touch button size/opacity settings still
+  apply. Desktop keeps keyboard controls, skill buttons are clickable, and
+  the joystick stays hidden on fine-pointer screens.
 
 ## v0.8 — state-based UI: title / playing / pause / settings
 
@@ -235,9 +261,9 @@ and an 8-tier element track (fire / ice / thunder, switchable for free).
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Move | WASD / arrows | Left joystick |
-| Attack | `J` | `ATK` |
-| Heavy / charged shot | `K` (hold with bow, release to loose) | `HVY` (hold/release) |
+| Move | WASD / arrows | Floating joystick (thumb anywhere bottom-left) |
+| Attack | `J` | Large `⚔ Attack` button bottom-right |
+| Heavy / charged shot | `K` (hold with bow, release to loose) | `Heavy` arc button (hold/release) |
 | Dodge roll (i-frames) | `L` or Space | `ROLL` |
 | Use selected item | `E` | Item button (shows name + count) |
 | Radial wheel (8 slots) | `F` (or `1`–`8`: items + swap/mount/silk/menu) | `ITEMS` (tap slot) |
@@ -301,7 +327,7 @@ tests/smoke.mjs             Node smoke tests for the logic module
 node tests/smoke.mjs
 ```
 
-60 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
+63 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
 damage, stamina spend/regen, dodge i-frames, potions, loot, upgrade costs,
 score, win/lose/enrage thresholds, swing arcs, 8-hunt progression, save
 validation, the v0.3 systems (elemental bonus, part breaks, capture window,
@@ -314,7 +340,8 @@ speed, spiribird stacking/caps, ride gauge/slam), and v0.7 (start-menu
 tab cycling, options validation/save migration/camera factors, 8-slot
 radial layout), and v0.8 (UI state machine
 transitions, controls-only-while-playing visibility, settings categories,
-quality presets, settings clamp/migration). All passing at time of
+quality presets, settings clamp/migration), and v0.9 (floating-joystick
+vector/deadzone, cooldown-sweep fraction, skill-arc layout, quick slots). All passing at time of
 writing (Node 24).
 
 ## Verification status (honest)
@@ -350,7 +377,8 @@ writing (Node 24).
 - [x] v0.6.1 — full view: edge-to-edge canvas, overlay HUD/hub/touch, safe-area insets, fullscreen toggle with iOS fallback, orientation/visualViewport resize, portrait camera pull-back
 - [x] v0.7 — Rise-style in-quest start menu (Item Pouch/Equipment/Status/Map/Quest Info/Options), segmented HUD with buff/part/faint/wirebug indicators + item slot, 8-slot radial wheel, persisted options
 - [x] v0.8 — state-based UI: loading/title screen with buttons, controls only while playing, minimal pause menu, cinematic settings (Graphics/Audio/Controls/Gameplay/Interface) persisted + applied live
-- [ ] v0.8.1 — balance pass from playtesting; weapon/armor crafting tree view
+- [x] v0.9 — MOBA-style controls: floating joystick, big attack + skill arc with cooldown sweeps, minimap/timer/score top bar, floating HP nameplates, bottom-centre quick slots
+- [ ] v0.9.1 — balance pass from playtesting; weapon/armor crafting tree view
 - [ ] v0.9 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
 - [ ] Later — co-op hunt, daily hunt modifier, leaderboard
 

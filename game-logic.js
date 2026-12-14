@@ -712,3 +712,59 @@ export function nextQuality(current) {
 
 /** FOV slider is a percentage (80–120); factor multiplies the base camera FOV. */
 export function fovFactor(options) { return clamp((options?.fov ?? 100) / 100, 0.8, 1.2); }
+
+// ---------- v0.9: MOBA-style touch controls (original layout) ----------
+
+/**
+ * Floating-joystick vector: dx/dy are thumb offset from the stick origin,
+ * radius is the stick travel radius. Returns a clamped unit-ish vector with
+ * a deadzone; magnitude is rescaled so movement starts smoothly past it.
+ */
+export function joystickVector(dx, dy, radius, deadzone = 0.14) {
+  const r = Math.max(1, radius || 1);
+  const dz = clamp(deadzone, 0, 0.9);
+  let x = (dx || 0) / r, y = (dy || 0) / r;
+  const len = Math.hypot(x, y);
+  if (len > 1) { x /= len; y /= len; }
+  const mag = Math.min(1, len);
+  if (mag <= dz) return { x: 0, y: 0, magnitude: 0, active: false };
+  const scaled = (mag - dz) / (1 - dz);
+  const ux = x / mag, uy = y / mag;
+  return { x: ux * scaled, y: uy * scaled, magnitude: scaled, active: true };
+}
+
+/** Remaining-cooldown fraction 0..1 for radial sweep overlays. */
+export function cooldownFraction(remaining, total) {
+  if (!(total > 0)) return 0;
+  return clamp((remaining || 0) / total, 0, 1);
+}
+
+/** Skill buttons arcing up/left of the big attack button, in order. */
+export const SKILL_ARC = [
+  { id: 'heavy', label: 'Heavy', icon: '✦' },
+  { id: 'roll', label: 'Roll', icon: '↻' },
+  { id: 'silk', label: 'Wirebug', icon: '◆' },
+  { id: 'silkAtk', label: 'Silkbind', icon: '✧' },
+  { id: 'mount', label: 'Mount', icon: '♞' },
+  { id: 'item', label: 'Item', icon: '▣' },
+];
+/**
+ * Arc positions (px offsets from the attack-button centre) for `count`
+ * skill buttons between startDeg (left) and endDeg (up) in screen space
+ * (0deg = right, 90deg = up, so y is negated). Alternating radii keep
+ * neighbouring buttons from overlapping on small screens.
+ */
+export function arcLayout(count, radius = 124, startDeg = 184, endDeg = 76) {
+  const n = Math.max(0, count | 0);
+  if (!n) return [];
+  return Array.from({ length: n }, (_, i) => {
+    const t = n === 1 ? 0.5 : i / (n - 1);
+    const deg = startDeg + (endDeg - startDeg) * t;
+    const rad = (deg * Math.PI) / 180;
+    const r = radius * (i % 2 ? 1.22 : 1);
+    return { angleDeg: deg, radius: r, x: Math.cos(rad) * r, y: -Math.sin(rad) * r };
+  });
+}
+
+/** Bottom-centre quick-use item slots. */
+export const QUICK_SLOTS = ['potion', 'flash', 'capture'];
