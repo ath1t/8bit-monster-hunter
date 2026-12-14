@@ -6,6 +6,10 @@ import {
   isInvulnerable, usePotion, lootFor, upgradeCost, canAfford, applyUpgrade,
   scoreFor, checkOutcome, isEnraged, inSwingArc, defaultSave, mergeSave,
   lightningDamage, nextHunt, isCampaignComplete, arrowSpeed,
+  ELEMENT_TYPES, ELEMENTS, elementalBonus, partMaxHp, partHitZone, damagePart,
+  tailAttackFactor, PART_BONUS_MATERIALS, isCapturable, isLimping, limpSpeedFactor,
+  captureBonus, MEALS, mealBuff, SHARPNESS, sharpnessTier, sharpnessMultiplier,
+  depleteSharpness, flashStunDuration, COMPANION, shouldCompanionHeal,
 } from '../game-logic.js';
 
 let passed = 0;
@@ -136,6 +140,103 @@ test('save merge: defaults, clamped tiers/hunt, weapon choice kept', () => {
   assert.equal(s.materials, 0); assert.equal('junk' in s, false);
   assert.equal(mergeSave({ weaponType: 'laser' }).weaponType, 'blade');
   assert.deepEqual(mergeSave(null), defaultSave());
+});
+
+// ---------- v0.3 systems ----------
+test('every monster has an elemental weakness', () => {
+  for (const m of MONSTERS) assert.ok(ELEMENT_TYPES.includes(m.weakness), m.name);
+});
+test('elemental bonus: full vs weakness, partial otherwise, zero at tier 0', () => {
+  assert.equal(elementalBonus('fire', 0, 'fire'), 0);
+  assert.equal(elementalBonus('fire', 2, 'fire'), ELEMENTS[2].power);
+  assert.ok(elementalBonus('ice', 2, 'fire') > 0);
+  assert.ok(elementalBonus('ice', 2, 'fire') < elementalBonus('fire', 2, 'fire'));
+  assert.equal(elementalBonus('laser', 2, 'fire'), 0);
+  assert.ok(elementalBonus('fire', 4, 'fire') > elementalBonus('fire', 1, 'fire'));
+});
+test('element upgrade track costs and applies', () => {
+  assert.ok(upgradeCost('element', 1) > upgradeCost('element', 0));
+  assert.equal(upgradeCost('element', ELEMENTS.length - 1), null);
+  const s = { ...defaultSave(), materials: 50 };
+  const next = applyUpgrade(s, 'element');
+  assert.equal(next.elementTier, 1);
+  assert.equal(next.materials, 50 - upgradeCost('element', 0));
+});
+test('part break thresholds scale with monster HP', () => {
+  assert.equal(partMaxHp(200, 'head'), 50);
+  assert.equal(partMaxHp(200, 'tail'), 40);
+  assert.ok(partMaxHp(MONSTERS[3].hp, 'head') > partMaxHp(MONSTERS[0].hp, 'head'));
+  assert.ok(PART_BONUS_MATERIALS.tail > PART_BONUS_MATERIALS.head);
+});
+test('part hit zone: front=head, back=tail, side=body', () => {
+  assert.equal(partHitZone(0, 0), 'head');
+  assert.equal(partHitZone(0, Math.PI), 'tail');
+  assert.equal(partHitZone(0, Math.PI / 2), 'body');
+  assert.equal(partHitZone(Math.PI / 2, Math.PI / 2), 'head');
+  assert.equal(partHitZone(Math.PI / 2, -Math.PI / 2), 'tail');
+});
+test('damagePart breaks exactly at zero, justBroken only once', () => {
+  assert.deepEqual(damagePart(30, 10), { hp: 20, broken: false, justBroken: false });
+  assert.deepEqual(damagePart(30, 30), { hp: 0, broken: true, justBroken: true });
+  assert.deepEqual(damagePart(0, 10), { hp: 0, broken: true, justBroken: false });
+  assert.equal(tailAttackFactor(true), 0.5);
+  assert.equal(tailAttackFactor(false), 1);
+});
+test('capture window opens below 15% HP, not at zero', () => {
+  assert.equal(isCapturable(16, 100), false);
+  assert.equal(isCapturable(15, 100), true);
+  assert.equal(isCapturable(1, 100), true);
+  assert.equal(isCapturable(0, 100), false);
+  assert.equal(isLimping(10, 100), true);
+  assert.ok(limpSpeedFactor(10, 100) < 1);
+  assert.equal(limpSpeedFactor(90, 100), 1);
+});
+test('capture bonus beats slaying and scales with hunt', () => {
+  assert.ok(captureBonus(0).score > 0 && captureBonus(0).materials > 0);
+  assert.ok(captureBonus(3).score > captureBonus(0).score);
+});
+test('meal buffs: hp / attack / stamina, unknown = none', () => {
+  assert.equal(MEALS.length, 3);
+  assert.ok(mealBuff('hp').maxHpBonus > 0);
+  assert.ok(mealBuff('attack').attackMul > 1);
+  assert.ok(mealBuff('stamina').staminaBonus > 0);
+  assert.deepEqual(mealBuff('nope'), { maxHpBonus: 0, attackMul: 1, staminaBonus: 0 });
+  for (const m of MEALS) assert.ok(mealBuff(m.id).maxHpBonus + mealBuff(m.id).staminaBonus + (mealBuff(m.id).attackMul - 1) > 0);
+});
+test('sharpness tiers and damage falloff', () => {
+  assert.equal(sharpnessTier(100), 'sharp');
+  assert.equal(sharpnessTier(45), 'dull');
+  assert.equal(sharpnessTier(10), 'blunt');
+  assert.equal(sharpnessMultiplier(100), 1);
+  assert.ok(sharpnessMultiplier(45) < 1);
+  assert.ok(sharpnessMultiplier(0) < sharpnessMultiplier(45));
+});
+test('sharpness depletes per hit, heavy wears faster, floors at 0', () => {
+  assert.equal(depleteSharpness(100, false), 100 - SHARPNESS.perHit);
+  assert.ok(depleteSharpness(100, true) < depleteSharpness(100, false));
+  assert.equal(depleteSharpness(2, true), 0);
+  let v = SHARPNESS.max, hits = 0;
+  while (sharpnessTier(v) === 'sharp' && hits < 100) { v = depleteSharpness(v, false); hits++; }
+  assert.ok(hits >= 8 && hits <= 14, `sharp lasts ${hits} light hits`);
+});
+test('flash stun: facing beats not facing, enrage shrugs it off faster', () => {
+  assert.ok(flashStunDuration(true, false) > flashStunDuration(false, false));
+  assert.ok(flashStunDuration(true, true) < flashStunDuration(true, false));
+  assert.ok(flashStunDuration(false, true) > 0);
+});
+test('companion heal triggers only when hurt and off cooldown', () => {
+  assert.equal(shouldCompanionHeal(40, 100, 0), true);
+  assert.equal(shouldCompanionHeal(90, 100, 0), false);
+  assert.equal(shouldCompanionHeal(40, 100, 5), false);
+  assert.equal(shouldCompanionHeal(0, 100, 0), false);
+  assert.ok(COMPANION.pokeDamage > 0 && COMPANION.healAmount > 0);
+});
+test('save merge: element choice kept, invalid element falls back', () => {
+  const s = mergeSave({ elementType: 'ice', elementTier: 99 });
+  assert.equal(s.elementType, 'ice');
+  assert.equal(s.elementTier, ELEMENTS.length - 1);
+  assert.equal(mergeSave({ elementType: 'plasma' }).elementType, 'fire');
+  assert.equal(mergeSave({}).elementTier, 0); // old saves migrate cleanly
 });
 
 console.log(`\n${passed} tests passed${process.exitCode ? ' (with failures above)' : ''}`);
