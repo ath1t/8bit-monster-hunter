@@ -14,17 +14,47 @@ from its 8-bit origins; saves carry over — same localStorage key.)
 
 ## The hunts
 
-Clear all four hunts to win:
+Clear all eight hunts to win:
 
 1. **Bristleback**, the Charging Boar — telegraphed charge, long recovery.
 2. **Venomloom**, the Web Spider — venom pools, slowing webs, lunges; keeps its distance.
 3. **Cindermaw**, the Ember Wyvern — bite cone, fireball spread, tail sweep, enrages at 40% HP.
 4. **Stormcoil**, the Electric Serpent — telegraphed lightning-strike circles,
    coiling dash, electric orbs, enrages at 40% HP with more/faster strikes.
+5. **Frosthorn**, the Ice Mammoth (snowfield) — trunk sweep, ice-shard strikes
+   that leave slowing ice, charge. Weak to fire.
+6. **Mirejaw**, the Swamp Crocodile (swamp) — bite, death-roll dash, murk
+   pools that slow you. Weak to thunder.
+7. **Duneveil**, the Desert Sand Serpent (desert) — burrows and erupts under
+   you, sand-blast spread, tail sweep. Weak to ice.
+8. **Ashlord**, the Volcanic Elder Dragon (volcano, final boss) — meteor
+   strikes, landing slam, lava pools, and **two enrage phases** (65% and 35%
+   HP; final fury means more meteors and harder hits). Weak to ice.
 
 Red (or blue, for lightning) indicators telegraph every big attack — dodge-roll
 through them: your roll has i-frames. Carve loot after each hunt and spend
 materials on blade, bow, armor and element upgrades.
+
+## v0.5 — more levels, more character details, more world details
+
+- **8 hunts / 8 biomes**: the four new monsters above, each with its own
+  biome props and ambient particles — snow pines + ice crystals + snowfall,
+  swamp reeds/lily pads/fireflies, desert cacti/dunes/bones, volcano
+  obsidian spires/lava cracks/embers — plus richer per-biome procedural
+  ground textures and lighting moods. Sequential unlock; victory = clear
+  all 8. Part breaks, capture/limp, meals, sharpness, elements, flash bombs
+  and Miso work in every hunt.
+- **Late-game scaling**: blade/bow/armor/element tracks extended from 5 to
+  8 tiers, richer loot from hunts 5–8.
+- **Character customization** (menu, tap to cycle, saved): hunter hairstyle
+  (spiky / long / mohawk), hair color, armor color set, scarf color; Miso
+  fur color and scarf color. The hunter model gained a face (eyes/brows/
+  nose/mouth/ears), scarf, belt pouches, potion flask, gloves, and
+  tier-scaled weapon details; Miso gained stripes, whiskers and a bell.
+- **Hunter record panel**: hunts cleared, captures, part breaks, best
+  score, and gear levels — captures/part-breaks are now tracked in the save.
+- **Save compatibility**: same localStorage key; old saves migrate (new
+  fields default, existing progress/gear kept).
 
 ## v0.4 — realistic 3D update
 
@@ -89,8 +119,8 @@ Pick **Blade** or **Bow** on the menu / loot screen, or swap mid-hunt with
   (you move slower, charge bar fills), release for a faster, much harder
   arrow. A charged shot costs more stamina.
 
-Both weapons have their own 5-tier upgrade track, alongside 5 armor tiers
-and a 5-tier element track (fire / ice / thunder, switchable for free).
+Both weapons have their own 8-tier upgrade track, alongside 8 armor tiers
+and an 8-tier element track (fire / ice / thunder, switchable for free).
 
 ## Controls
 
@@ -134,8 +164,9 @@ redeploys after running the smoke tests.)
 
 ## Saving
 
-Progress (best score, unlocked hunt, hunts cleared, materials, weapon choice
-and tiers, armor tier, element choice and tier, mute) is stored in
+Progress (best score, unlocked hunt, hunts cleared, captures, part breaks,
+materials, weapon choice and tiers, armor tier, element choice and tier,
+character customization, mute) is stored in
 `localStorage` in the player's
 browser. Note: the Muse Space version of this game saves server-side
 instead, so progress does not carry between the two versions.
@@ -155,20 +186,24 @@ tests/smoke.mjs             Node smoke tests for the logic module
 node tests/smoke.mjs
 ```
 
-37 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
+44 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
 damage, stamina spend/regen, dodge i-frames, potions, loot, upgrade costs,
-score, win/lose/enrage thresholds, swing arcs, 4-hunt progression, save
-validation, and the v0.3 systems: elemental bonus, part-break thresholds and
-hit zones, capture window, meal buffs, sharpness falloff, flash stun
-duration and companion heal trigger. All passing at time of writing (Node 24).
+score, win/lose/enrage thresholds, swing arcs, 8-hunt progression, save
+validation, the v0.3 systems (elemental bonus, part breaks, capture window,
+meal buffs, sharpness falloff, flash stun, companion heal), and v0.5
+(new-monster weaknesses/loot, late-game tiers, Ashlord two-phase enrage,
+capture/part-breaks on new monsters, hazard zones, customization options
+and save migration). All passing at time of writing (Node 24).
 
 ## Verification status (honest)
 
-- ✅ Logic smoke tests pass (37/37); JS syntax-checked (including the inline
+- ✅ Logic smoke tests pass (44/44); JS syntax-checked (including the inline
   module with its CDN import); page + module serve with HTTP 200; the pinned
   Three.js CDN URL verified reachable; all 3D model/environment builders
-  executed headlessly in Node against the real Three.js module (hunter 25,
-  Miso 22, boar 33, spider 44, wyvern 59, serpent 41 meshes).
+  executed headlessly in Node against the real Three.js module (hunter
+  46–50 meshes by hairstyle, Miso 32, boar 33, spider 44, wyvern/Ashlord 59,
+  serpent/Duneveil 41, mammoth 38, crocodile 71; all four new biome prop
+  groups + ambient particles build cleanly).
 - ⚠️ No visual playthrough yet: this environment has no browser, so camera
   framing, model proportions/animation, lighting and — most importantly —
   real-iPhone frame rate, simultaneous joystick+button multi-touch and
@@ -180,8 +215,9 @@ duration and companion heal trigger. All passing at time of writing (Node 24).
 - [x] v0.2 — 4th hunt Stormcoil (lightning telegraphs, coiling dash, enrage) + selectable, upgradeable Bow with charged shot
 - [x] v0.3 — companion cat, part breaks, capture, pre-hunt meals, sharpness + whetstone, elemental weaknesses + element upgrades, flash bombs, item cycle
 - [x] v0.4 — realistic 3D update: Three.js third-person arena, articulated models, shadows/fog/particles, modern UI (CDN + WebGL required)
-- [ ] v0.5 — balance pass from playtesting; village hub screen, weapon/armor crafting tree view
-- [ ] v0.6 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
+- [x] v0.5 — 8 hunts / 8 biomes (Frosthorn, Mirejaw, Duneveil, Ashlord elder-dragon boss), character customization + hunter record, per-biome props/ambient particles, 8-tier gear
+- [ ] v0.6 — balance pass from playtesting; village hub screen, weapon/armor crafting tree view
+- [ ] v0.7 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
 - [ ] Later — co-op hunt, daily hunt modifier, leaderboard
 
 ## License

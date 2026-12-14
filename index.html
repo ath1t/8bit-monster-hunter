@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Hunter 3D</title>
-<meta name="description" content="Original realistic-styled 3D arena monster hunter. Four hunts, blade or bow, companion cat, part breaks, captures, loot and upgrades.">
+<meta name="description" content="Original realistic-styled 3D arena monster hunter. Eight hunts across eight biomes, blade or bow, companion cat, part breaks, captures, character customization, loot and upgrades.">
 <style>
   :root{
     --ink:#f5f1e6; --muted:#c9c2ae; --accent:#e8b34b; --accent2:#ff7a3c;
@@ -92,6 +92,13 @@
   .btns button:active,.btns button.held{background:radial-gradient(circle at 35% 30%,#f4c95d,#c98a1e);color:#241a05}
   footer{width:min(1100px,100%);padding:0 14px 16px;color:var(--muted);font-size:12.5px;line-height:1.65}
   footer b{color:var(--ink)}
+  .panel{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:10px 14px;
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:680px}
+  .panel h3{margin:0 0 8px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--accent)}
+  .look-btn{padding:8px 12px;font-size:12.5px;border-radius:10px}
+  #statsPanel{font-size:13px;color:var(--muted);line-height:1.7}
+  #statsPanel b{color:var(--ink)}
+  .hunt-btn{min-width:132px}
   @media (min-width:820px) and (hover:hover){ #touch{display:none} }
   @media (prefers-reduced-motion:reduce){ .bar>i{transition:none} }
 </style>
@@ -132,9 +139,9 @@
 
     <section class="overlay" id="menu">
       <h2>Choose your hunt</h2>
-      <p>Four monsters in a living 3D arena. Blade up close, or bow from range. Dodge through red
-         telegraphs, break parts, capture limping monsters, carve loot, upgrade gear.
-         Your cat Miso hunts beside you. Clear all four hunts to win.</p>
+      <p>Eight monsters across eight biomes — meadow to volcanic elder dragon. Blade up close, or bow
+         from range. Dodge through red telegraphs, break parts, capture limping monsters, carve loot,
+         upgrade gear. Your cat Miso hunts beside you. Clear all eight hunts to win.</p>
       <div class="row" role="group" aria-label="Weapon">
         <button id="wpnBlade">Blade</button>
         <button id="wpnBow">Bow</button>
@@ -142,6 +149,10 @@
       <div class="row" id="mealRow" role="group" aria-label="Pre-hunt meal"></div>
       <div class="row" id="elemRow" role="group" aria-label="Weapon element"></div>
       <p id="gearText" style="font-size:12.5px"></p>
+      <div class="panel"><h3>Hunter &amp; Miso — tap to change look</h3>
+        <div class="row" id="lookRow" role="group" aria-label="Character customization"></div>
+      </div>
+      <div class="panel" id="statsPanel" aria-label="Hunter record"></div>
       <div class="row" id="huntRow"></div>
       <p style="font-size:12.5px">WASD/arrows move · J attack · K heavy (hold with bow to charge) ·
          L roll · E use item · F cycle item (potion/flash/capture/whetstone) · Q swap weapon · P pause</p>
@@ -218,7 +229,9 @@ import {
   tailAttackFactor, PART_BONUS_MATERIALS, isCapturable, isLimping, limpSpeedFactor,
   captureBonus, MEALS, mealBuff, SHARPNESS, sharpnessTier, sharpnessMultiplier,
   depleteSharpness, FLASH_BOMBS_PER_HUNT, CAPTURE_KITS_PER_HUNT, flashStunDuration,
-  COMPANION, shouldCompanionHeal,
+  COMPANION, shouldCompanionHeal, enragePhase, zoneSlowFactor, zoneTickDamage,
+  HAIR_STYLES, HAIR_COLORS, ARMOR_COLORS, SCARF_COLORS, MISO_FURS,
+  lookOption, nextLookOption,
 } from './game-logic.js';
 
 const W = 960, H = 540;
@@ -283,6 +296,10 @@ const ARENAS = [
   { ground:'#26331f', dark:'#1d2918', prop:'#4a5d3a', accent:'#a8c686' },
   { ground:'#3d2b26', dark:'#32221e', prop:'#5c4038', accent:'#e07a3f' },
   { ground:'#232a3d', dark:'#1b2133', prop:'#39466b', accent:'#7fd4ff' },
+  { ground:'#dfe9f2', dark:'#c4d4e4', prop:'#8fb4cc', accent:'#bfe9ff' },
+  { ground:'#2c3a26', dark:'#22301e', prop:'#4d6b3a', accent:'#c9e88a' },
+  { ground:'#d9b878', dark:'#c4a05e', prop:'#a8863f', accent:'#ffe0a3' },
+  { ground:'#33231f', dark:'#261a16', prop:'#57392e', accent:'#ff7a3c' },
 ];
 let mode = 'menu'; // menu | hunt | loot | end | pause
 let huntIndex = 0, runScore = 0, huntTime = 0, shake = 0, bannerT = 0;
@@ -360,6 +377,7 @@ function hurtMonster(dmg, x, y, opts = {}) {
       part.hp = r.hp;
       if (r.justBroken) {
         part.broken = true;
+        save.partBreaks++; persist();
         banner(`${zone.toUpperCase()} BROKEN!`, `Bonus loot secured${zone === 'tail' ? ' — tail attacks weakened' : ''}`);
         burst(x, y, '#ffe45e', 26, 230); shake = Math.max(shake, 5); sfx.breakPart();
       }
@@ -369,9 +387,15 @@ function hurtMonster(dmg, x, y, opts = {}) {
     monster.limpAnnounced = true;
     banner(`${monster.def.name} is limping!`, 'Capture it now with a Capture Kit for bonus rewards');
   }
-  if (monster.def.enrages && !monster.enraged && isEnraged(monster.hp, monster.maxHp)) {
-    monster.enraged = true; banner('ENRAGED!', `${monster.def.name} fights faster and hits harder`);
-    sfx.roar(); shake = Math.max(shake, 8);
+  if (monster.def.enrages && monster.hp > 0) {
+    const phase = enragePhase(monster.hp, monster.maxHp, monster.def.id === 'ashlord');
+    if (phase > (monster.enragePhase ?? 0)) {
+      monster.enragePhase = phase; monster.enraged = phase > 0;
+      banner(phase === 2 ? 'FINAL FURY!' : 'ENRAGED!',
+        phase === 2 ? `${monster.def.name} enters its final phase — meteors and lava everywhere`
+                    : `${monster.def.name} fights faster and hits harder`);
+      sfx.roar(); shake = Math.max(shake, 8);
+    }
   }
   updateHud();
 }
@@ -516,21 +540,24 @@ function moveMonsterToward(tx, ty, speed, dt) {
 function fireShot(angle, speed, dmg, color, radius = 9, kind = 'shot') {
   shots.push({ x: monster.x, y: monster.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, dmg, color, radius, kind, t: 0 });
 }
-function summonLightning(count, dmg) {
+function summonStrikes(count, dmg, kind = 'lightning') {
   for (let i = 0; i < count; i++) {
-    const spread = i === 0 ? 0 : 70 + Math.random() * 90;
+    const spread = i === 0 ? 0 : 70 + Math.random() * 110;
     const a = Math.random() * Math.PI * 2;
     strikes.push({ x: clamp(hunter.x + Math.cos(a) * spread, 40, W - 40),
       y: clamp(hunter.y + Math.sin(a) * spread, 40, H - 40),
-      r: 58, t: 0, dur: monster.enraged ? 0.75 : 0.95, dmg, struck: false });
+      r: kind === 'meteor' ? 66 : 58, t: 0,
+      dur: monster.enraged ? 0.75 : 0.95, dmg, struck: false, kind });
   }
-  sfx.zap();
+  kind === 'lightning' ? sfx.zap() : beep(160, .3, 'sawtooth', .06, -60);
 }
+const summonLightning = (count, dmg) => summonStrikes(count, dmg, 'lightning');
 
 function updateMonster(dt) {
   const m = monster, def = m.def;
-  const speedMul = (m.enraged ? 1.35 : 1) * limpSpeedFactor(m.hp, m.maxHp);
-  const dmgMul = m.enraged ? 1.25 : 1;
+  const phase = m.enragePhase ?? (m.enraged ? 1 : 0);
+  const speedMul = (phase === 2 ? 1.55 : phase === 1 ? 1.35 : 1) * limpSpeedFactor(m.hp, m.maxHp);
+  const dmgMul = phase === 2 ? 1.45 : phase === 1 ? 1.25 : 1;
   m.t += dt; m.flash = Math.max(0, m.flash - dt);
   const d = distToHunter();
 
@@ -543,6 +570,11 @@ function updateMonster(dt) {
       const radial = d < want - 30 ? -1 : d > want + 30 ? 1 : 0;
       m.x = clamp(m.x + (Math.cos(angleToHunter()) * radial + Math.cos(a) * 0.7) * def.speed * speedMul * dt, 40, W - 40);
       m.y = clamp(m.y + (Math.sin(angleToHunter()) * radial + Math.sin(a) * 0.7) * def.speed * speedMul * dt, 40, H - 40);
+      m.angle = angleToHunter();
+    } else if (def.id === 'duneveil') { // sand-swim: wide sine sway
+      const a = angleToHunter() + Math.sin(huntTime * 2.6 + m.seed) * 0.8;
+      m.x = clamp(m.x + Math.cos(a) * def.speed * speedMul * dt, 40, W - 40);
+      m.y = clamp(m.y + Math.sin(a) * def.speed * speedMul * dt, 40, H - 40);
       m.angle = angleToHunter();
     } else if (def.id === 'stormcoil') { // slither: sine sway toward hunter
       const a = angleToHunter() + Math.sin(huntTime * 3.2 + m.seed) * 0.55;
@@ -562,7 +594,7 @@ function updateMonster(dt) {
     m.y = clamp(m.y + Math.sin(m.angle) * sp * dt, 36, H - 36);
     burst(m.x, m.y, ARENAS[huntIndex].accent, 1, 40);
     if (d < def.radius + HUNTER.radius + 6)
-      hurtHunter(Math.round((m.state === 'charge' ? 20 : 22) * dmgMul *
+      hurtHunter(Math.round((m.state === 'charge' ? 22 : 24) * dmgMul *
         (m.state === 'dash' ? tailAttackFactor(m.parts?.tail.broken) : 1)),
         Math.cos(m.angle) * 46, Math.sin(m.angle) * 46);
     if (m.t >= m.moveDur) { m.state = 'recover'; m.t = 0; m.recoverDur = m.state === 'charge' ? 1.1 : 0.7; }
@@ -596,6 +628,25 @@ function chooseAttack(dmgMul) {
     if (d < 170 && pick < 0.55) { m.angle = a; beginTelegraph('bite', 0.6, { kind: 'cone', x: m.x, y: m.y, angle: a, r: 150, arc: 1.5 }); }
     else if (pick < 0.85) beginTelegraph('fireballs', 0.7, { kind: 'circle', x: m.x, y: m.y, r: 70 });
     else beginTelegraph('tailsweep', 0.75, { kind: 'ring', x: m.x, y: m.y, r: 165, inner: 60 });
+  } else if (id === 'frosthorn') {
+    if (d < 190 && pick < 0.45) { m.angle = a; beginTelegraph('trunksweep', 0.7, { kind: 'cone', x: m.x, y: m.y, angle: a, r: 175, arc: 1.7 }); }
+    else if (pick < 0.75) beginTelegraph('iceshards', 0.65, { kind: 'circle', x: m.x, y: m.y, r: 80 });
+    else { m.angle = a; beginTelegraph('charge', 0.85, { kind: 'line', x: m.x, y: m.y, angle: a, len: 580, width: 78 }); }
+  } else if (id === 'mirejaw') {
+    if (d < 180 && pick < 0.4) { m.angle = a; beginTelegraph('bite', 0.6, { kind: 'cone', x: m.x, y: m.y, angle: a, r: 165, arc: 1.4 }); }
+    else if (pick < 0.7) { m.angle = a; beginTelegraph('deathroll', 0.75, { kind: 'line', x: m.x, y: m.y, angle: a, len: 560, width: 72 }); }
+    else beginTelegraph('murk', 0.65, { kind: 'circle', x: hunter.x, y: hunter.y, r: 96 });
+  } else if (id === 'duneveil') {
+    if (pick < 0.4) beginTelegraph('burrow', 0.9, { kind: 'circle', x: hunter.x, y: hunter.y, r: 78 });
+    else if (pick < 0.7) beginTelegraph('sandblast', 0.65, { kind: 'circle', x: m.x, y: m.y, r: 72 });
+    else beginTelegraph('tailsweep', 0.75, { kind: 'ring', x: m.x, y: m.y, r: 175, inner: 60 });
+  } else if (id === 'ashlord') {
+    const phase2 = (m.enragePhase ?? 0) === 2;
+    if (pick < (phase2 ? 0.42 : 0.3)) beginTelegraph('meteors', 0.6, { kind: 'circle', x: m.x, y: m.y, r: 84 });
+    else if (pick < 0.58) beginTelegraph('slam', 0.85, { kind: 'circle', x: hunter.x, y: hunter.y, r: 92 });
+    else if (pick < 0.8) beginTelegraph('lavapools', 0.7, { kind: 'circle', x: hunter.x, y: hunter.y, r: 88 });
+    else if (d < 200) { m.angle = a; beginTelegraph('bite', 0.6, { kind: 'cone', x: m.x, y: m.y, angle: a, r: 175, arc: 1.5 }); }
+    else beginTelegraph('fireballs', 0.7, { kind: 'circle', x: m.x, y: m.y, r: 76 });
   } else { // stormcoil
     if (pick < 0.4) beginTelegraph('lightning', 0.55, { kind: 'circle', x: m.x, y: m.y, r: 76 });
     else if (pick < 0.75) { m.angle = a; beginTelegraph('dash', 0.7, { kind: 'line', x: m.x, y: m.y, angle: a, len: 600, width: 60 }); }
@@ -627,6 +678,42 @@ function executeAttack(dmgMul) {
     burst(m.x, m.y, '#e07a3f', 22, 220);
   } else if (kind === 'lightning') {
     summonLightning(m.enraged ? 5 : 3, Math.round(24 * dmgMul));
+  } else if (kind === 'trunksweep') {
+    if (d <= 175 && Math.abs(normAngle(a - m.angle)) <= 0.85)
+      hurtHunter(Math.round(26 * dmgMul), Math.cos(a) * 54, Math.sin(a) * 54);
+    burst(m.x + Math.cos(m.angle) * 80, m.y + Math.sin(m.angle) * 80, '#bfe9ff', 18, 190);
+  } else if (kind === 'iceshards') {
+    summonStrikes(m.enraged ? 5 : 4, Math.round(22 * dmgMul), 'ice');
+  } else if (kind === 'deathroll') {
+    m.state = 'dash'; m.moveDur = 0.8; sfx.roar();
+    zones.push({ x: m.x, y: m.y, r: 70, t: 0, dur: 3.5, kind: 'murk' });
+  } else if (kind === 'murk') {
+    const tx = telegraphs.at(-1)?.x ?? hunter.x, ty = telegraphs.at(-1)?.y ?? hunter.y;
+    zones.push({ x: tx, y: ty, r: 96, t: 0, dur: 5, kind: 'murk' });
+    burst(tx, ty, '#6b8a4a', 16, 130);
+  } else if (kind === 'burrow') {
+    const tx = telegraphs.at(-1)?.x ?? hunter.x, ty = telegraphs.at(-1)?.y ?? hunter.y;
+    m.x = clamp(tx, 44, W - 44); m.y = clamp(ty, 44, H - 44); m.angle = angleToHunter();
+    burst(m.x, m.y, '#e8cf96', 34, 260); shake = Math.max(shake, 7); sfx.roar();
+    if (Math.hypot(hunter.x - tx, hunter.y - ty) <= 78)
+      hurtHunter(Math.round(28 * dmgMul), (hunter.x - tx) * 0.5, (hunter.y - ty) * 0.5);
+  } else if (kind === 'sandblast') {
+    const n = m.enraged ? 6 : 4;
+    for (let i = 0; i < n; i++) fireShot(a + (i - (n - 1) / 2) * 0.24, 320, Math.round(20 * dmgMul), '#e8cf96', 10, 'sand');
+  } else if (kind === 'meteors') {
+    summonStrikes((m.enragePhase ?? 0) === 2 ? 7 : m.enraged ? 5 : 4, Math.round(30 * dmgMul), 'meteor');
+  } else if (kind === 'slam') {
+    const tx = telegraphs.at(-1)?.x ?? hunter.x, ty = telegraphs.at(-1)?.y ?? hunter.y;
+    m.x = clamp(tx, 48, W - 48); m.y = clamp(ty, 48, H - 48); m.angle = angleToHunter();
+    burst(m.x, m.y, '#ff7a3c', 40, 300); shake = Math.max(shake, 10); sfx.roar();
+    zones.push({ x: tx, y: ty, r: 80, t: 0, dur: 3, kind: 'lava' });
+    if (Math.hypot(hunter.x - tx, hunter.y - ty) <= 92)
+      hurtHunter(Math.round(34 * dmgMul), (hunter.x - tx) * 0.55, (hunter.y - ty) * 0.55);
+  } else if (kind === 'lavapools') {
+    const tx = telegraphs.at(-1)?.x ?? hunter.x, ty = telegraphs.at(-1)?.y ?? hunter.y;
+    zones.push({ x: tx, y: ty, r: 88, t: 0, dur: 5, kind: 'lava' });
+    zones.push({ x: clamp(tx + 130, 50, W - 50), y: clamp(ty - 70, 50, H - 50), r: 64, t: 0, dur: 5, kind: 'lava' });
+    burst(tx, ty, '#ff7a3c', 20, 170);
   } else if (kind === 'orbs') {
     const n = m.enraged ? 4 : 3;
     for (let i = 0; i < n; i++) fireShot(a + (i - (n - 1) / 2) * 0.3, 260, Math.round(16 * dmgMul), '#7fd4ff', 10, 'orb');
@@ -652,7 +739,7 @@ function update(dt) {
   if (h.charging) h.charge = clamp(h.charge + dt / 0.9, 0, 1);
 
   const mv = moveVector();
-  const inWeb = zones.some(z => z.kind === 'web' && Math.hypot(h.x - z.x, h.y - z.y) < z.r);
+  const slowZone = zones.find(z => zoneSlowFactor(z.kind) < 1 && Math.hypot(h.x - z.x, h.y - z.y) < z.r);
   if (h.rollT >= 0) {
     h.rollT += dt;
     const sp = 460 * (1 - h.rollT / HUNTER.rollDuration * 0.4);
@@ -660,13 +747,13 @@ function update(dt) {
     h.y = clamp(h.y + h.rollDy * sp * dt, 22, H - 22);
     if (h.rollT >= HUNTER.rollDuration) h.rollT = -1;
   } else {
-    const sp = HUNTER.speed * (inWeb ? 0.45 : 1) * (h.charging ? 0.4 : 1) * (h.sharpening > 0 ? 0.22 : 1);
+    const sp = HUNTER.speed * (slowZone ? zoneSlowFactor(slowZone.kind) : 1) * (h.charging ? 0.4 : 1) * (h.sharpening > 0 ? 0.22 : 1);
     h.x = clamp(h.x + mv.x * sp * dt, 22, W - 22);
     h.y = clamp(h.y + mv.y * sp * dt, 22, H - 22);
     if (Math.hypot(mv.x, mv.y) > 0.15) { h.angle = Math.atan2(mv.y, mv.x); h.walkT += dt; }
   }
-  if (zones.some(z => z.kind === 'venom' && Math.hypot(h.x - z.x, h.y - z.y) < z.r) && h.hurtCd <= 0)
-    hurtHunter(7);
+  const hazard = zones.find(z => zoneTickDamage(z.kind) > 0 && Math.hypot(h.x - z.x, h.y - z.y) < z.r);
+  if (hazard && h.hurtCd <= 0) hurtHunter(zoneTickDamage(hazard.kind));
 
   updateMonster(dt);
   updateCompanion(dt);
@@ -680,7 +767,9 @@ function update(dt) {
     s.t += dt;
     if (!s.struck && s.t >= s.dur) {
       s.struck = true; s.flashT = 0.22; shake = Math.max(shake, 5); sfx.zap();
-      burst(s.x, s.y, '#bfe9ff', 18, 220);
+      burst(s.x, s.y, s.kind === 'meteor' ? '#ff7a3c' : s.kind === 'ice' ? '#dff4ff' : '#bfe9ff', 18, 220);
+      if (s.kind === 'ice') zones.push({ x: s.x, y: s.y, r: 54, t: 0, dur: 2.5, kind: 'ice' });
+      if (s.kind === 'meteor') zones.push({ x: s.x, y: s.y, r: 48, t: 0, dur: 2.5, kind: 'lava' });
       const dmg = lightningDamage(Math.hypot(h.x - s.x, h.y - s.y), s.r, s.dmg);
       if (dmg > 0) hurtHunter(dmg);
     }
@@ -749,6 +838,7 @@ function updateCompanion(dt) {
 }
 
 function onWin(captured = false) {
+  if (captured) save.captures++;
   const bonus = captured ? captureBonus(huntIndex) : { score: 0, materials: 0 };
   const gained = scoreFor(huntIndex, huntTime, hunter.hp) + bonus.score;
   runScore += gained;
@@ -762,12 +852,12 @@ function onWin(captured = false) {
   save.huntsCleared = Math.max(save.huntsCleared, huntIndex + 1);
   const nxt = nextHunt(huntIndex);
   if (nxt !== null) save.unlockedHunt = Math.max(save.unlockedHunt, nxt);
-  save.bestScore = Math.max(save.bestScore, runScore);
+  save.bestScore = Math.max(save.bestScore, runScore); persist();
     captured ? sfx.capture() : sfx.win(); burst(monster.x, monster.y, captured ? '#57cc5e' : '#ffd166', 42, 260);
   if (isCampaignComplete(huntIndex + 1)) {
     mode = 'end';
-    $('endTitle').textContent = 'Victory! All 4 hunts cleared';
-    $('endText').textContent = `Stormcoil ${captured ? 'captured' : 'carved'}: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
+    $('endTitle').textContent = `Victory! All ${MONSTERS.length} hunts cleared`;
+    $('endText').textContent = `${monster.def.name} ${captured ? 'captured' : 'carved'}: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
       `Run score ${runScore} · Best ${save.bestScore}. You are the legend of the arena.`;
     $('retryBtn').textContent = 'Hunt again';
     showOnly('end');
@@ -805,15 +895,21 @@ const MOODS = [
   { sky: ['#5d7a68', '#c9d6b8'], fog: 0xb9c8a8, sun: 0xe8f0d0, sunI: 2.0, hemiI: 0.7, ground: 0xdfe8cf, sunPos: [-14, 22, 8] },
   { sky: ['#8a5a48', '#e8b48a'], fog: 0xd9a37e, sun: 0xffc890, sunI: 2.4, hemiI: 0.65, ground: 0xe8c8a8, sunPos: [20, 16, -6] },
   { sky: ['#2c3a5c', '#7d94b8'], fog: 0x5d7396, sun: 0xbdd4ff, sunI: 1.7, hemiI: 0.55, ground: 0xb8c4d8, sunPos: [-10, 24, -12] },
+  { sky: ['#a8c8e8', '#eef6fb'], fog: 0xdcecf5, sun: 0xffffff, sunI: 2.4, hemiI: 0.95, ground: 0xffffff, sunPos: [16, 24, 6], biome: 'snowfield' },
+  { sky: ['#4d6b52', '#b8cfa0'], fog: 0x9db88a, sun: 0xd8ecc0, sunI: 1.8, hemiI: 0.65, ground: 0xcfe0b8, sunPos: [-12, 20, 10], biome: 'swamp' },
+  { sky: ['#7fb2d9', '#f2ddae'], fog: 0xe8d3a3, sun: 0xffe8b8, sunI: 2.9, hemiI: 0.9, ground: 0xffffff, sunPos: [22, 26, -4], biome: 'desert' },
+  { sky: ['#3a2426', '#8a4a38'], fog: 0x6b4034, sun: 0xffb088, sunI: 2.0, hemiI: 0.55, ground: 0xd8b8a0, sunPos: [14, 18, -10], biome: 'volcano' },
 ];
 let renderer, scene, camera, sunLight, hemiLight, skyMesh, groundMesh;
 let hunterRig, misoRig, monsterRig, monsterRigId = null;
+let biomeGroups = {}, ambientPoints = null;
 let camPos = null, camTarget = null, menuOrbit = 0;
 const dynPools = { tele: [], zone: [], strike: [], arrow: [], shot: [] };
 let particlePoints, particleGeo;
 const MAX_PARTICLES = 700;
 const floaterPool = [];
 
+const hexCol = (css) => parseInt(String(css).replace('#', ''), 16);
 const matCache = new Map();
 function M(color, rough = 0.85, metal = 0.05, emissive = 0x000000, emissiveI = 0) {
   const key = `${color}|${rough}|${metal}|${emissive}|${emissiveI}`;
@@ -843,12 +939,25 @@ function part(parent, geo, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0
 }
 function limb(parent, x, y, z) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
 
-function grassTexture() {
+const GROUND_PALETTES = [
+  ['#4a6b34', '#55793c', '#3e5c2c', '#628a44', '#476631'],
+  ['#42582e', '#4d6636', '#364a26', '#587440', '#40542c'],
+  ['#6b5638', '#7d6845', '#5c4830', '#8a7350', '#66502f'],
+  ['#3d4a3a', '#48584a', '#323e30', '#54655a', '#3a4838'],
+  ['#e6eef5', '#f2f7fb', '#d4e2ee', '#ffffff', '#c9d9e8'],
+  ['#3d5230', '#4a6138', '#314426', '#557040', '#3a4e2c'],
+  ['#d9b878', '#e6c98c', '#c9a45e', '#f0d8a3', '#d0ae6b'],
+  ['#3a2c28', '#4a3830', '#2e211d', '#57392e', '#33241f'],
+];
+const groundTexCache = new Map();
+function grassTexture(biomeIndex = 0) {
+  if (groundTexCache.has(biomeIndex)) return groundTexCache.get(biomeIndex);
+  const pal = GROUND_PALETTES[biomeIndex % GROUND_PALETTES.length];
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#4a6b34'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = pal[0]; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 9000; i++) {
-    const shades = ['#55793c', '#3e5c2c', '#628a44', '#476631', '#6f9a4e'];
+    const shades = pal.slice(1);
     g.fillStyle = shades[(Math.random() * shades.length) | 0];
     g.fillRect(Math.random() * 256, Math.random() * 256, 2, 3 + Math.random() * 4);
   }
@@ -859,6 +968,7 @@ function grassTexture() {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 9);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  groundTexCache.set(biomeIndex, t);
   return t;
 }
 function skyTexture(top, bottom) {
@@ -941,12 +1051,74 @@ function buildEnvironment() {
     hill.position.set(Math.cos(a) * 92, 4.5, Math.sin(a) * 72);
     scene.add(hill);
   }
+  buildBiomeProps(rng, dummy);
+  // ambient particles: snow / fireflies / sand / embers (color set per biome)
+  const ambGeo = new THREE.BufferGeometry();
+  const ambPos = new Float32Array(240 * 3);
+  for (let i = 0; i < 240; i++) {
+    ambPos[i * 3] = (rng() - .5) * 70; ambPos[i * 3 + 1] = rng() * 9 + 0.4; ambPos[i * 3 + 2] = (rng() - .5) * 44;
+  }
+  ambGeo.setAttribute('position', new THREE.BufferAttribute(ambPos, 3));
+  ambientPoints = new THREE.Points(ambGeo, new THREE.PointsMaterial({
+    color: 0xfff2c8, size: 0.16, transparent: true, opacity: 0.4, depthWrite: false }));
+  ambientPoints.frustumCulled = false; scene.add(ambientPoints);
+}
+
+function instanced(group, geo, material, count, place) {
+  const mesh = new THREE.InstancedMesh(geo, material, count);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < count; i++) { place(dummy, i); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); }
+  mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh;
+}
+function ringPos(rng, dummy, y, sMin = 0.8, sMax = 1.7) {
+  const a = rng() * Math.PI * 2, edge = rng() < 0.72;
+  dummy.position.set(edge ? Math.cos(a) * (27 + rng() * 15) : (rng() - .5) * 46, y,
+    edge ? Math.sin(a) * (17.5 + rng() * 9) : (rng() - .5) * 27);
+  dummy.rotation.set(0, rng() * 6.28, 0);
+  dummy.scale.setScalar(sMin + rng() * (sMax - sMin));
+}
+function buildBiomeProps(rng) {
+  biomeGroups = {};
+  const mk = (name) => { const g = new THREE.Group(); g.visible = false; scene.add(g); biomeGroups[name] = g; return g; };
+  // snowfield: snow pines + ice crystals
+  const snow = mk('snowfield');
+  instanced(snow, G('cone', 1.5, 4.2, 8), M(0x2e5c46, 0.95), 42, (d) => { ringPos(rng, d, 2.1); });
+  instanced(snow, G('cone', 1.05, 2.6, 8), M(0xf2f7fb, 0.9), 42, (d) => { ringPos(rng, d, 3.6); });
+  instanced(snow, G('cone', 0.34, 1.7, 6), M(0xbfe9ff, 0.25, 0.1, 0x4a90b8, 0.5), 60, (d) => {
+    ringPos(rng, d, 0.7, 0.6, 1.5); d.rotation.z = (rng() - .5) * 0.5; });
+  // swamp: reeds, lily pads, murk pools
+  const swamp = mk('swamp');
+  instanced(swamp, G('cyl', 0.035, 0.05, 1.9, 5), M(0x5d7a3a, 1), 150, (d) => { ringPos(rng, d, 0.9, 0.7, 1.4); d.rotation.z = (rng() - .5) * 0.22; });
+  instanced(swamp, G('cyl', 0.5, 0.5, 0.05, 10), M(0x4a7a3c, 0.85), 46, (d) => {
+    d.position.set((rng() - .5) * 48, 0.05, (rng() - .5) * 28); d.rotation.set(0, rng() * 6.28, 0);
+    d.scale.setScalar(0.6 + rng() * 1.1); });
+  instanced(swamp, G('cyl', 2.6, 2.6, 0.04, 16), M(0x2e4a34, 0.35, 0.1), 12, (d) => {
+    d.position.set((rng() - .5) * 52, 0.03, (rng() - .5) * 30); d.rotation.set(0, 0, 0);
+    d.scale.set(1 + rng(), 1, 0.7 + rng() * 0.6); });
+  // desert: cacti, dunes, bones
+  const desert = mk('desert');
+  instanced(desert, G('cyl', 0.32, 0.38, 2.6, 8), M(0x4a7a44, 0.9), 34, (d) => { ringPos(rng, d, 1.3); });
+  instanced(desert, G('sphere', 3.4, 12, 8), M(0xe0c088, 1), 16, (d) => {
+    ringPos(rng, d, -1.7, 1.2, 2.6); d.scale.y *= 0.55; });
+  instanced(desert, G('torus', 1.15, 0.11, 6, 14, Math.PI), M(0xf0ead8, 0.85), 22, (d) => {
+    ringPos(rng, d, 0.5, 0.7, 1.5); d.rotation.z = (rng() - .5) * 0.4; });
+  // volcano: obsidian spires, lava cracks
+  const volcano = mk('volcano');
+  instanced(volcano, G('cone', 0.8, 3.6, 6), M(0x241e22, 0.5, 0.25), 48, (d) => {
+    ringPos(rng, d, 1.5); d.rotation.z = (rng() - .5) * 0.35; });
+  instanced(volcano, G('box', 3.2, 0.05, 0.34), M(0xff6a1a, 0.6, 0, 0xd94f04, 1.5), 40, (d) => {
+    d.position.set((rng() - .5) * 54, 0.05, (rng() - .5) * 32);
+    d.rotation.set(0, rng() * 6.28, 0); d.scale.set(0.5 + rng() * 1.4, 1, 1); });
+  const lavaLight = new THREE.PointLight(0xff7a3c, 18, 34);
+  lavaLight.position.set(0, 3.5, -9); volcano.add(lavaLight);
 }
 
 function buildHunter() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const armorCols = [0x6b7a52, 0x7d6242, 0x5c4a72, 0xa84a32, 0x2e5f7a];
-  const armor = M(armorCols[save.armorTier] ?? armorCols[0], 0.6, 0.25);
+  const look = save.look;
+  const armor = M(hexCol(lookOption('armorColor', look.armorColor).color), 0.6, 0.25);
+  const hairM = M(hexCol(lookOption('hairColor', look.hairColor).color), 0.9);
+  const scarfM = M(hexCol(lookOption('scarfColor', look.scarfColor).color), 0.85);
   const cloth = M(0x3a4050, 0.9), skin = M(0xd9a075, 0.7), leather = M(0x6b4a2f, 0.85);
   const legL = limb(body, 0, 0.92, 0.17), legR = limb(body, 0, 0.92, -0.17);
   for (const leg of [legL, legR]) {
@@ -957,25 +1129,62 @@ function buildHunter() {
   part(body, G('cyl', 0.3, 0.38, 0.72, 10), armor, 0, 1.28, 0); // cuirass
   part(body, G('torus', 0.36, 0.07, 8, 18), leather, 0, 0.95, 0, Math.PI / 2); // belt
   part(body, G('box', 0.16, 0.3, 0.42), leather, -0.34, 1.32, 0); // back pouch
+  part(body, G('box', 0.14, 0.2, 0.16), leather, 0.3, 0.92, 0.24); // belt pouches
+  part(body, G('box', 0.14, 0.18, 0.14), M(0x8a6a44, 0.85), 0.3, 0.92, -0.24);
+  part(body, G('cyl', 0.07, 0.07, 0.24, 7), M(0x57cc5e, 0.4, 0, 0x2a7a30, 0.5), -0.34, 1.62, 0.14); // potion flask
+  part(body, G('torus', 0.3, 0.1, 8, 18), scarfM, 0, 1.72, 0, Math.PI / 2.15); // scarf
+  part(body, G('box', 0.1, 0.52, 0.24), scarfM, -0.3, 1.42, 0.12, 0, 0, 0.28); // scarf tail
   part(body, G('sphere', 0.21, 10, 8), armor, 0.02, 1.58, 0.42); // pauldrons
   part(body, G('sphere', 0.21, 10, 8), armor, 0.02, 1.58, -0.42);
   const armL = limb(body, 0, 1.56, 0.46), armR = limb(body, 0, 1.56, -0.46);
   for (const arm of [armL, armR]) {
     part(arm, G('cyl', 0.1, 0.09, 0.66, 8), armor, 0, -0.33, 0);
-    part(arm, G('sphere', 0.11, 8, 6), skin, 0, -0.72, 0);
+    part(arm, G('cyl', 0.115, 0.115, 0.2, 8), leather, 0, -0.58, 0); // glove cuff
+    part(arm, G('sphere', 0.11, 8, 6), leather, 0, -0.72, 0); // gloved hand
   }
-  part(body, G('sphere', 0.27, 14, 11), skin, 0, 1.94, 0); // head
-  part(body, G('sphere', 0.29, 12, 8), M(0x4a3220, 0.9), -0.04, 2.04, 0, 0, 0, 0, 1, 0.72, 1); // hair
-  part(body, G('torus', 0.28, 0.045, 6, 16), M(0xe8b34b, 0.4, 0.6), 0, 2.08, 0, Math.PI / 2.25); // circlet
+  const headG = limb(body, 0, 1.94, 0);
+  part(headG, G('sphere', 0.27, 14, 11), skin, 0, 0, 0); // head
+  for (const sd of [1, -1]) {
+    part(headG, G('sphere', 0.04, 7, 6), M(0x1a1a1a, 0.35), 0.24, 0.03, 0.1 * sd); // eyes
+    part(headG, G('box', 0.03, 0.03, 0.11), hairM, 0.25, 0.11, 0.1 * sd); // brows
+    part(headG, G('sphere', 0.06, 7, 6), skin, 0, -0.02, 0.27 * sd); // ears
+  }
+  part(headG, G('cone', 0.045, 0.13, 6), skin, 0.28, -0.05, 0, 0, 0, -Math.PI / 2); // nose
+  part(headG, G('box', 0.03, 0.025, 0.12), M(0x9a5a4a, 0.7), 0.25, -0.15, 0); // mouth
+  if (look.hairStyle === 'long') {
+    part(headG, G('sphere', 0.3, 12, 9), hairM, -0.05, 0.08, 0, 0, 0, 0, 1, 0.85, 1);
+    part(headG, G('box', 0.18, 0.85, 0.42), hairM, -0.26, -0.38, 0); // back fall
+    part(headG, G('box', 0.12, 0.5, 0.1), hairM, 0.05, -0.28, 0.26);
+    part(headG, G('box', 0.12, 0.5, 0.1), hairM, 0.05, -0.28, -0.26);
+  } else if (look.hairStyle === 'mohawk') {
+    for (let i = 0; i < 6; i++)
+      part(headG, G('cone', 0.09, 0.42 - Math.abs(i - 2.5) * 0.05, 6), hairM,
+        0.2 - i * 0.09, 0.34, 0, 0, 0, -0.25 + i * 0.1, 1, 1, 0.45);
+    part(headG, G('sphere', 0.28, 12, 8), hairM, -0.03, 0.05, 0, 0, 0, 0, 1, 0.55, 1);
+  } else { // spiky
+    part(headG, G('sphere', 0.29, 12, 8), hairM, -0.04, 0.1, 0, 0, 0, 0, 1, 0.72, 1);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      part(headG, G('cone', 0.08, 0.34, 6), hairM,
+        Math.cos(a) * 0.16 - 0.03, 0.3, Math.sin(a) * 0.16, Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+    }
+  }
+  part(headG, G('torus', 0.28, 0.04, 6, 16), M(0xe8b34b, 0.4, 0.6), 0, 0.14, 0, Math.PI / 2.25); // circlet
   // blade in right hand
   const blade = new THREE.Group(); blade.position.set(0, -0.72, 0); armR.add(blade);
   part(blade, G('cyl', 0.045, 0.045, 0.34, 7), leather, 0, 0.1, 0);
   part(blade, G('box', 0.09, 0.07, 0.34), M(0xc9a24b, 0.35, 0.8), 0, 0.3, 0);
-  const edge = part(blade, G('box', 0.035, 1.25, 0.13), M(0xdfe7ee, 0.22, 0.9), 0, 0.95, 0);
-  part(blade, G('cone', 0.07, 0.3, 4), M(0xeef3f8, 0.2, 0.9), 0, 1.72, 0, 0, Math.PI / 4, 0, 0.5, 1, 1);
+  const bladeLen = 1.05 + save.bladeTier * 0.09;
+  const edge = part(blade, G('box', 0.035, bladeLen, 0.13 + save.bladeTier * 0.012), M(0xdfe7ee, 0.22, 0.9), 0, 0.3 + bladeLen / 2, 0);
+  part(blade, G('sphere', 0.06, 8, 7), M(0x57cc5e, 0.3, 0.2, 0x2a7a30, 0.7), 0, 0.3, 0.2); // guard gem
+  part(blade, G('cone', 0.07, 0.3, 4), M(0xeef3f8, 0.2, 0.9), 0, 0.42 + bladeLen, 0, 0, Math.PI / 4, 0, 0.5, 1, 1);
   // bow in left hand
   const bow = new THREE.Group(); bow.position.set(0.05, -0.72, 0); armL.add(bow);
-  const bowArc = part(bow, G('torus', 0.78, 0.045, 7, 22, Math.PI * 1.15), M(0x7d5836, 0.7), 0, 0, 0, 0, 0, -Math.PI * 0.575);
+  const bowCols = [0x7d5836, 0x8a6a44, 0x5c4a72, 0xa84a32, 0x2e5f7a, 0x7fb2cc, 0x6b8a4a, 0x4a3436];
+  const bowArc = part(bow, G('torus', 0.78 + save.bowTier * 0.03, 0.045, 7, 22, Math.PI * 1.15),
+    M(bowCols[save.bowTier] ?? bowCols[0], 0.55, 0.2), 0, 0, 0, 0, 0, -Math.PI * 0.575);
+  part(bow, G('sphere', 0.07, 8, 7), M(0xe8b34b, 0.35, 0.7), 0.62, 0.5, 0); // limb tips
+  part(bow, G('sphere', 0.07, 8, 7), M(0xe8b34b, 0.35, 0.7), 0.62, -0.5, 0);
   const stringGeo = new THREE.BufferGeometry().setFromPoints(
     [new THREE.Vector3(-0.18, 0.76, 0), new THREE.Vector3(-0.18, 0, 0), new THREE.Vector3(-0.18, -0.76, 0)]);
   const bowString = new THREE.Line(stringGeo, new THREE.LineBasicMaterial({ color: 0xf4f1de }));
@@ -988,7 +1197,8 @@ function buildHunter() {
 
 function buildMiso() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const fur = M(0xe8a04c, 0.95), fur2 = M(0xf2b266, 0.95), cream = M(0xf7e3c8, 0.95);
+  const furOpt = lookOption('misoFur', save.look.misoFur);
+  const fur = M(hexCol(furOpt.color), 0.95), fur2 = M(hexCol(furOpt.color2), 0.95), cream = M(0xf7e3c8, 0.95);
   part(body, G('sphere', 0.34, 12, 9), fur, 0, 0.46, 0, 0, 0, 0, 1.25, 0.9, 0.95); // body
   part(body, G('sphere', 0.26, 10, 8), cream, 0.1, 0.36, 0, 0, 0, 0, 1.1, 0.75, 0.85); // belly
   const head = limb(body, 0.42, 0.72, 0);
@@ -999,7 +1209,14 @@ function buildMiso() {
   part(head, G('sphere', 0.045, 7, 6), M(0x1a1a1a, 0.4), 0.23, 0.07, 0.13); // eyes
   part(head, G('sphere', 0.045, 7, 6), M(0x1a1a1a, 0.4), 0.23, 0.07, -0.13);
   part(head, G('sphere', 0.04, 7, 6), M(0xef7d9b, 0.6), 0.31, -0.06, 0); // nose
-  part(body, G('torus', 0.26, 0.09, 8, 16), M(0xc23b4e, 0.85), 0.3, 0.62, 0, 0, Math.PI / 2.4, 0); // scarf
+  part(body, G('torus', 0.26, 0.09, 8, 16),
+    M(hexCol(lookOption('misoScarf', save.look.misoScarf).color), 0.85), 0.3, 0.62, 0, 0, Math.PI / 2.4, 0); // scarf
+  part(body, G('sphere', 0.07, 8, 7), M(0xe8b34b, 0.3, 0.8), 0.52, 0.48, 0); // bell
+  for (let i = 0; i < 3; i++) // back stripes
+    part(body, G('torus', 0.33, 0.035, 6, 16), fur2, -0.28 + i * 0.24, 0.48, 0, 0, Math.PI / 2, 0, 1, 0.92, 0.95);
+  for (const sd of [1, -1]) for (let i = 0; i < 3; i++) // whiskers
+    part(head, G('cyl', 0.008, 0.008, 0.34, 4), M(0xffffff, 0.6),
+      0.3, -0.06 + (i - 1) * 0.045, (0.22 + i * 0.02) * sd, (1.25 - i * 0.18) * sd, 0, 1.25);
   const legs = [];
   for (const [lx, lz] of [[0.26, 0.18], [0.26, -0.18], [-0.28, 0.18], [-0.28, -0.18]]) {
     const leg = limb(body, lx, 0.34, lz);
@@ -1081,11 +1298,11 @@ function buildSpider() {
   return { root, body, head, legs, tail, eyeY: 2.6 };
 }
 
-function buildWyvern() {
+function buildWyvern(elder = false) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const scale = M(0x9c4630, 0.62, 0.12), dark = M(0x74331f, 0.7, 0.08);
-  const belly = M(0xe0a458, 0.8), membrane = new THREE.MeshStandardMaterial({
-    color: 0xb85538, roughness: 0.85, side: THREE.DoubleSide, emissive: 0x401408, emissiveIntensity: 0.35 });
+  const scale = M(elder ? 0x4a3436 : 0x9c4630, 0.62, 0.12), dark = M(elder ? 0x2e2226 : 0x74331f, 0.7, 0.08);
+  const belly = M(elder ? 0xc96a3a : 0xe0a458, 0.8), membrane = new THREE.MeshStandardMaterial({
+    color: elder ? 0x6b3430 : 0xb85538, roughness: 0.85, side: THREE.DoubleSide, emissive: elder ? 0x7a2a08 : 0x401408, emissiveIntensity: elder ? 0.8 : 0.35 });
   part(body, G('sphere', 1.15, 16, 12), scale, 0, 1.5, 0, 0, 0, 0, 1.5, 0.95, 0.9);
   part(body, G('sphere', 0.95, 14, 10), belly, 0.25, 1.18, 0, 0, 0, 0, 1.35, 0.72, 0.78);
   for (let i = 0; i < 7; i++) // back spines
@@ -1137,16 +1354,16 @@ function buildWyvern() {
   return { root, body, head, jaw, legs, wings, tail, tailSegs, ember, eyeY: 3.4 };
 }
 
-function buildSerpent() {
+function buildSerpent(sand = false) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const scale = M(0x2e6b8a, 0.45, 0.2), scale2 = M(0x3a86ad, 0.45, 0.2);
-  const fin = M(0xffe45e, 0.5, 0, 0xa8860a, 0.75);
+  const scale = M(sand ? 0xb8924f : 0x2e6b8a, 0.45, 0.2), scale2 = M(sand ? 0xd0aa62 : 0x3a86ad, 0.45, 0.2);
+  const fin = M(sand ? 0xe8cf96 : 0xffe45e, 0.5, 0, sand ? 0x8a6a2e : 0xa8860a, sand ? 0.25 : 0.75);
   const segments = [];
   for (let i = 0; i < 9; i++) {
     const seg = new THREE.Group(); body.add(seg);
     const r = 0.78 - i * 0.055;
     part(seg, G('sphere', r, 14, 11), i % 2 ? scale2 : scale, 0, 0, 0, 0, 0, 0, 1.18, 0.92, 0.92);
-    part(seg, G('sphere', r * 0.72, 10, 8), M(0xbfe0ea, 0.7), 0.08, -r * 0.42, 0, 0, 0, 0, 1.1, 0.6, 0.8); // belly
+    part(seg, G('sphere', r * 0.72, 10, 8), M(sand ? 0xf0e0b8 : 0xbfe0ea, 0.7), 0.08, -r * 0.42, 0, 0, 0, 0, 1.1, 0.6, 0.8); // belly
     part(seg, G('cone', 0.13, 0.55, 5), fin, -0.05, r + 0.18, 0, 0, 0, 0.25); // electric fin
     segments.push(seg);
   }
@@ -1168,7 +1385,92 @@ function buildSerpent() {
   return { root, body, head, jaw, segments, tail, glow, eyeY: 2.6 };
 }
 
-const MONSTER_BUILDERS = { bristleback: buildBoar, venomloom: buildSpider, cindermaw: buildWyvern, stormcoil: buildSerpent };
+
+function buildMammoth() {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const fur = M(0x7a6a58, 1), dark = M(0x574a3c, 1), snow = M(0xf2f7fb, 0.9);
+  part(body, G('sphere', 1.35, 16, 12), fur, 0, 1.85, 0, 0, 0, 0, 1.4, 1.05, 1);
+  part(body, G('sphere', 1.1, 14, 10), snow, -0.25, 2.75, 0, 0, 0, 0, 1.35, 0.42, 0.95); // snow blanket
+  for (let i = 0; i < 9; i++) // shaggy skirt
+    part(body, G('cone', 0.22, 0.9, 6), dark, -1.5 + i * 0.38, 0.95, (i % 2 ? 0.95 : -0.95), (i % 2 ? 0.25 : -0.25), 0, 0.1);
+  const head = limb(body, 1.85, 2.15, 0);
+  part(head, G('sphere', 0.85, 15, 12), fur, 0, 0, 0, 0, 0, 0, 1.05, 1.1, 0.95);
+  part(head, G('sphere', 0.62, 12, 9), snow, -0.1, 0.62, 0, 0, 0, 0, 1, 0.5, 0.9); // snow cap
+  for (const sd of [1, -1]) {
+    part(head, G('sphere', 0.42, 10, 8), dark, -0.45, 0.05, 0.72 * sd, 0, 0, 0, 0.55, 1, 1); // ears
+    part(head, G('sphere', 0.1, 8, 7), M(0x14100c, 0.35), 0.62, 0.28, 0.52 * sd); // eyes
+    // curved tusks: three tapering segments
+    let tx = 0.62, ty = -0.55;
+    for (let i = 0; i < 3; i++) {
+      part(head, G('cone', 0.13 - i * 0.03, 0.85, 7), M(0xf0e6d2, 0.4),
+        tx, ty, 0.48 * sd, 0.25 * sd, 0, -1.15 + i * 0.42);
+      tx += 0.52; ty += i * 0.3;
+    }
+  }
+  const trunk = limb(head, 0.78, -0.15, 0);
+  let segParent = trunk;
+  for (let i = 0; i < 4; i++) {
+    const seg = limb(segParent, i === 0 ? 0 : 0.34, i === 0 ? 0 : -0.3, 0);
+    part(seg, G('cyl', 0.24 - i * 0.04, 0.2 - i * 0.04, 0.62, 9), fur, 0.14, -0.2, 0, 0, 0, 0.7);
+    segParent = seg;
+  }
+  part(segParent, G('cone', 0.13, 0.4, 7), M(0xbfe9ff, 0.3, 0, 0x4a90b8, 0.6), 0.42, -0.42, 0, 0, 0, 2.4); // ice tip
+  const legs = [];
+  for (const [lx, lz] of [[1.05, 0.68], [1.05, -0.68], [-1.15, 0.68], [-1.15, -0.68]]) {
+    const leg = limb(body, lx, 1.15, lz);
+    part(leg, G('cyl', 0.34, 0.3, 1.15, 9), dark, 0, -0.57, 0);
+    part(leg, G('cyl', 0.38, 0.4, 0.22, 9), M(0xe8dcc8, 0.8), 0.04, -1.12, 0); // foot pad
+    legs.push(leg);
+  }
+  const tail = limb(body, -1.85, 2.1, 0);
+  part(tail, G('cyl', 0.07, 0.05, 0.95, 6), dark, -0.2, -0.42, 0, 0, 0, 0.45);
+  part(tail, G('sphere', 0.16, 8, 7), snow, -0.38, -0.88, 0);
+  return { root, body, head, trunk, legs, tail, eyeY: 3.6 };
+}
+
+function buildCroc() {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const hide = M(0x4d6636, 0.8, 0.05), dark = M(0x364a26, 0.85), belly = M(0xc9d6a3, 0.85);
+  part(body, G('sphere', 1.15, 16, 12), hide, 0, 0.95, 0, 0, 0, 0, 1.65, 0.72, 0.95);
+  part(body, G('sphere', 0.95, 14, 10), belly, 0.15, 0.62, 0, 0, 0, 0, 1.5, 0.55, 0.82);
+  for (let i = 0; i < 8; i++) // back scutes
+    part(body, G('cone', 0.16, 0.42, 5), dark, 1.25 - i * 0.38, 1.68 - Math.abs(i - 2) * 0.05, (i % 2 ? 0.2 : -0.2), (i % 2 ? 0.2 : -0.2), 0, 0.25);
+  const head = limb(body, 1.85, 0.95, 0);
+  part(head, G('box', 1.35, 0.42, 0.78), hide, 0.5, 0.08, 0); // long snout
+  part(head, G('sphere', 0.52, 12, 9), hide, -0.25, 0.18, 0, 0, 0, 0, 1, 0.8, 1.05);
+  const jaw = limb(head, -0.15, -0.16, 0);
+  part(jaw, G('box', 1.3, 0.18, 0.66), belly, 0.6, -0.06, 0);
+  for (let i = 0; i < 7; i++) for (const sd of [1, -1]) {
+    part(head, G('cone', 0.055, 0.3, 5), M(0xf4ecd8, 0.4), 0.05 + i * 0.19, -0.2, 0.34 * sd, 0, 0, Math.PI);
+    part(jaw, G('cone', 0.05, 0.24, 5), M(0xf4ecd8, 0.4), 0.12 + i * 0.19, 0.12, 0.3 * sd);
+  }
+  for (const sd of [1, -1]) {
+    part(head, G('sphere', 0.17, 9, 7), dark, -0.18, 0.52, 0.34 * sd); // brow ridges
+    part(head, G('sphere', 0.1, 8, 7), M(0xffc93c, 0.3, 0, 0xa86a08, 0.9), -0.12, 0.56, 0.36 * sd); // eyes
+    part(head, G('sphere', 0.06, 7, 6), M(0x22301e, 0.6), 1.18, 0.3, 0.18 * sd); // nostrils
+  }
+  const legs = [];
+  for (const [lx, lz] of [[1.0, 0.85], [1.0, -0.85], [-1.15, 0.85], [-1.15, -0.85]]) {
+    const leg = limb(body, lx, 0.72, lz);
+    part(leg, G('cyl', 0.19, 0.14, 0.75, 8), dark, 0, -0.3, (lz > 0 ? 0.22 : -0.22), lz > 0 ? 0.55 : -0.55, 0, 0);
+    for (let tI = -1; tI <= 1; tI++)
+      part(leg, G('cone', 0.05, 0.3, 5), M(0xe8dcc0, 0.5), 0.22, -0.68, (lz > 0 ? 0.42 : -0.42) + tI * 0.14, 0, tI * 0.4, -Math.PI / 2.3);
+    legs.push(leg);
+  }
+  const tail = limb(body, -1.8, 0.95, 0);
+  let segParent = tail; const tailSegs = [tail];
+  for (let i = 0; i < 4; i++) {
+    const seg = limb(segParent, i === 0 ? 0 : -0.78, -0.04, 0);
+    part(seg, G('sphere', 0.52 - i * 0.1, 11, 8), hide, -0.4, 0, 0, 0, 0, 0, 1.35, 0.68, 0.8 - i * 0.1);
+    part(seg, G('cone', 0.13, 0.4, 5), dark, -0.4, 0.4 - i * 0.06, 0, 0, 0, 0.3);
+    segParent = seg; tailSegs.push(seg);
+  }
+  return { root, body, head, jaw, legs, tail, tailSegs, eyeY: 2.2 };
+}
+
+const MONSTER_BUILDERS = { bristleback: buildBoar, venomloom: buildSpider, cindermaw: () => buildWyvern(false),
+  stormcoil: () => buildSerpent(false), frosthorn: buildMammoth, mirejaw: buildCroc,
+  duneveil: () => buildSerpent(true), ashlord: () => buildWyvern(true) };
 
 
 function flatMesh(geo, color, opacity) {
@@ -1280,6 +1582,10 @@ function init3D() {
     fl.appendChild(d); floaterPool.push(d);
   }
   applyMood(huntIndex);
+  if (ambientPoints) {
+    ambientPoints.position.y = Math.sin(t * 0.35) * 0.7;
+    ambientPoints.rotation.y = t * 0.014;
+  }
   resize3D();
   window.addEventListener('resize', resize3D);
   $('glFallback').hidden = true;
@@ -1304,6 +1610,22 @@ function applyMood(i) {
   sunLight.position.set(...mood.sunPos);
   hemiLight.intensity = mood.hemiI;
   groundMesh.material.color.set(mood.ground);
+  groundMesh.material.map = grassTexture(i % MOODS.length);
+  groundMesh.material.needsUpdate = true;
+  for (const [biome, group] of Object.entries(biomeGroups ?? {}))
+    group.visible = biome === (MONSTERS[i]?.biome ?? '');
+  if (ambientPoints) {
+    const cols = { snowfield: 0xffffff, swamp: 0xd8ff9a, desert: 0xf0d8a3, volcano: 0xff9a4c };
+    ambientPoints.material.color.set(cols[MONSTERS[i]?.biome] ?? 0xfff2c8);
+    ambientPoints.material.opacity = MONSTERS[i]?.biome ? 0.85 : 0.35;
+  }
+}
+function rebuildCharacterRigs() {
+  if (!scene) return;
+  if (hunterRig) scene.remove(hunterRig.root);
+  if (misoRig) scene.remove(misoRig.root);
+  hunterRig = buildHunter(); scene.add(hunterRig.root);
+  misoRig = buildMiso(); scene.add(misoRig.root);
 }
 function ensureMonsterRig() {
   if (!scene || !monster) return;
@@ -1404,6 +1726,10 @@ function syncMonster(dt, t) {
   }
   if (rig.head) rig.head.rotation.z = (m.parts?.head.broken ? 0.22 : 0) + (tele ? -0.14 : 0);
   if (rig.jaw) rig.jaw.rotation.z = tele || m.enraged ? -0.38 - Math.sin(t * 9) * 0.06 : -0.05;
+  if (rig.trunk) rig.trunk.rotation.z = tele ? -0.55 + Math.sin(t * 10) * 0.12 : Math.sin(t * 1.9) * 0.16;
+  if (m.def.id === 'duneveil' && tele && m.pending === 'burrow')
+    rig.body.position.y = -1.15 * clamp(m.t / (m.teleDur || 1), 0, 1); // sink under the sand
+  if (m.def.id === 'ashlord') rig.root.scale.multiplyScalar(1.22);
   // locomotion
   const gait = Math.sin(t * (m.state === 'charge' || m.state === 'dash' || m.state === 'lunge' ? 16 : 7));
   if (Array.isArray(rig.legs)) rig.legs.forEach((leg, i) => {
@@ -1462,7 +1788,7 @@ function syncDynamics(t) {
     const o = zonePool.get(i);
     o.position.set(wx(z.x), 0.04, wz(z.y));
     o.scale.set(z.r * S, z.r * S, 1);
-    o.material.color.set(z.kind === 'web' ? 0xe8e8f0 : 0x5da832);
+    o.material.color.set({ web: 0xe8e8f0, murk: 0x4a6132, lava: 0xff6a1a, ice: 0xbfe9ff }[z.kind] ?? 0x5da832);
     o.material.opacity = 0.4 * clamp(1 - z.t / z.dur, 0.25, 1);
   });
   zonePool.hideFrom(zones.length);
@@ -1471,6 +1797,8 @@ function syncDynamics(t) {
     o.position.set(wx(s.x), 0, wz(s.y));
     const { disc, bolt, light } = o.userData;
     disc.scale.set(s.r * S, s.r * S, 1);
+    disc.material.color.set(s.kind === 'meteor' ? 0xff7a3c : s.kind === 'ice' ? 0xbfe9ff : 0x7fd4ff);
+    light.color.set(s.kind === 'meteor' ? 0xff9a4c : 0xbfe9ff);
     if (!s.struck) {
       disc.material.opacity = 0.14 + clamp(s.t / s.dur, 0, 1) * 0.36;
       bolt.visible = false; light.intensity = 0;
@@ -1593,16 +1921,43 @@ function refreshMenu() {
   $('lootBow').classList.toggle('sel', save.weaponType === 'bow');
   $('gearText').textContent = gearLine();
   renderMealButtons('mealRow'); renderMealButtons('lootMealRow');
+  renderLookButtons(); renderStats();
   renderElemButtons('elemRow'); renderElemButtons('lootElemRow');
   const row = $('huntRow'); row.innerHTML = '';
   MONSTERS.forEach((m, i) => {
     const b = document.createElement('button');
     b.className = 'hunt-btn' + (i === save.unlockedHunt ? ' primary' : '');
     b.disabled = i > save.unlockedHunt;
-    b.innerHTML = `${i + 1}. ${m.name}<small>${i > save.unlockedHunt ? 'Locked — clear the previous hunt' : `${m.title} · Weak: ${m.weakness}`}</small>`;
+    b.innerHTML = `${i + 1}. ${m.name}<small>${i > save.unlockedHunt ? 'Locked — clear the previous hunt' : `${m.title} · ${m.biome} · Weak: ${m.weakness}`}</small>`;
     b.onclick = () => { runScore = 0; startHunt(i); };
     row.appendChild(b);
   });
+}
+const LOOK_FIELDS = [
+  ['hairStyle', 'Hair'], ['hairColor', 'Hair color'], ['armorColor', 'Armor'],
+  ['scarfColor', 'Scarf'], ['misoFur', 'Miso fur'], ['misoScarf', 'Miso scarf'],
+];
+function renderLookButtons() {
+  const row = $('lookRow'); if (!row) return; row.innerHTML = '';
+  for (const [key, label] of LOOK_FIELDS) {
+    const b = document.createElement('button');
+    b.className = 'look-btn';
+    b.textContent = `${label}: ${lookOption(key, save.look[key]).name}`;
+    b.onclick = () => {
+      save.look[key] = nextLookOption(key, save.look[key]);
+      persist(); rebuildCharacterRigs(); refreshMenu();
+    };
+    row.appendChild(b);
+  }
+}
+function renderStats() {
+  const el = $('statsPanel'); if (!el) return;
+  el.innerHTML = `<h3>Hunter record</h3>` +
+    `Hunts cleared <b>${save.huntsCleared}/${MONSTERS.length}</b> · Captures <b>${save.captures}</b> · ` +
+    `Part breaks <b>${save.partBreaks}</b> · Best score <b>${save.bestScore}</b><br>` +
+    `Blade <b>Lv ${save.bladeTier + 1}</b> · Bow <b>Lv ${save.bowTier + 1}</b> · ` +
+    `Armor <b>Lv ${save.armorTier + 1}</b> · Element <b>${save.elementType} Lv ${save.elementTier}</b> · ` +
+    `Materials <b>${save.materials}</b>`;
 }
 function renderMealButtons(id) {
   const row = $(id); if (!row) return; row.innerHTML = '';

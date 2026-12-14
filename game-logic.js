@@ -1,14 +1,18 @@
-// 8-Bit Monster Hunter — pure game logic.
+// Monster Hunter 3D — pure game logic.
 // No DOM, no canvas: importable by index.html (browser) and tests/smoke.mjs (Node).
 // Original monsters/weapons; no copyrighted assets or names.
 
 export const WEAPON_TYPES = ['blade', 'bow'];
 
 export const MONSTERS = [
-  { id: 'bristleback', name: 'Bristleback', title: 'the Charging Boar', hp: 220, speed: 62, radius: 34, contactDamage: 10, enrages: false, weakness: 'fire' },
-  { id: 'venomloom', name: 'Venomloom', title: 'the Web Spider', hp: 340, speed: 74, radius: 36, contactDamage: 12, enrages: false, weakness: 'thunder' },
-  { id: 'cindermaw', name: 'Cindermaw', title: 'the Ember Wyvern', hp: 560, speed: 82, radius: 46, contactDamage: 16, enrages: true, weakness: 'ice' },
-  { id: 'stormcoil', name: 'Stormcoil', title: 'the Electric Serpent', hp: 760, speed: 96, radius: 42, contactDamage: 18, enrages: true, weakness: 'fire' },
+  { id: 'bristleback', name: 'Bristleback', title: 'the Charging Boar', hp: 220, speed: 62, radius: 34, contactDamage: 10, enrages: false, weakness: 'fire', biome: 'meadow' },
+  { id: 'venomloom', name: 'Venomloom', title: 'the Web Spider', hp: 340, speed: 74, radius: 36, contactDamage: 12, enrages: false, weakness: 'thunder', biome: 'mistwood' },
+  { id: 'cindermaw', name: 'Cindermaw', title: 'the Ember Wyvern', hp: 560, speed: 82, radius: 46, contactDamage: 16, enrages: true, weakness: 'ice', biome: 'ember' },
+  { id: 'stormcoil', name: 'Stormcoil', title: 'the Electric Serpent', hp: 760, speed: 96, radius: 42, contactDamage: 18, enrages: true, weakness: 'fire', biome: 'storm' },
+  { id: 'frosthorn', name: 'Frosthorn', title: 'the Ice Mammoth', hp: 980, speed: 66, radius: 52, contactDamage: 20, enrages: true, weakness: 'fire', biome: 'snowfield' },
+  { id: 'mirejaw', name: 'Mirejaw', title: 'the Swamp Crocodile', hp: 1180, speed: 78, radius: 50, contactDamage: 22, enrages: true, weakness: 'thunder', biome: 'swamp' },
+  { id: 'duneveil', name: 'Duneveil', title: 'the Desert Sand Serpent', hp: 1420, speed: 104, radius: 46, contactDamage: 24, enrages: true, weakness: 'ice', biome: 'desert' },
+  { id: 'ashlord', name: 'Ashlord', title: 'the Volcanic Elder Dragon', hp: 1850, speed: 88, radius: 56, contactDamage: 28, enrages: true, weakness: 'ice', biome: 'volcano' },
 ];
 
 export const BLADES = [
@@ -17,6 +21,9 @@ export const BLADES = [
   { name: 'Venom Edge', damage: 29 },
   { name: 'Ember Fang', damage: 38 },
   { name: 'Storm Reaver', damage: 48 },
+  { name: 'Frostbite Greatblade', damage: 58 },
+  { name: 'Duneveil Fangblade', damage: 70 },
+  { name: 'Ashlord Dragonslayer', damage: 84 },
 ];
 
 export const BOWS = [
@@ -25,6 +32,9 @@ export const BOWS = [
   { name: 'Venomstring', damage: 23 },
   { name: 'Ember Bow', damage: 30 },
   { name: 'Stormstring', damage: 39 },
+  { name: 'Frosthorn Longbow', damage: 47 },
+  { name: 'Mirejaw Recurve', damage: 57 },
+  { name: 'Ashlord Wingbow', damage: 69 },
 ];
 
 export const ARMORS = [
@@ -33,6 +43,9 @@ export const ARMORS = [
   { name: 'Chitin Set', defense: 6 },
   { name: 'Ember Scale Set', defense: 10 },
   { name: 'Stormcoil Set', defense: 14 },
+  { name: 'Frosthorn Parka Set', defense: 18 },
+  { name: 'Duneveil Shroud Set', defense: 23 },
+  { name: 'Ashlord Elder Set', defense: 29 },
 ];
 
 export const ELEMENT_TYPES = ['fire', 'ice', 'thunder'];
@@ -44,6 +57,9 @@ export const ELEMENTS = [
   { name: 'Element II', power: 9 },
   { name: 'Element III', power: 14 },
   { name: 'Element IV', power: 20 },
+  { name: 'Element V', power: 27 },
+  { name: 'Element VI', power: 35 },
+  { name: 'Element VII', power: 45 },
 ];
 
 export const HUNTER = {
@@ -59,6 +75,10 @@ const LOOT = {
   venomloom: { materials: 4, parts: ['Venom Sac', 'Silk Gland', 'Chitin Plate'] },
   cindermaw: { materials: 6, parts: ['Ember Scale', 'Wyvern Fang', 'Cinder Core'] },
   stormcoil: { materials: 8, parts: ['Storm Scale', 'Coil Fang', 'Static Core'] },
+  frosthorn: { materials: 10, parts: ['Frosthorn Tusk', 'Glacier Pelt', 'Ice Core'] },
+  mirejaw: { materials: 12, parts: ['Mirejaw Fang', 'Swamp Scale', 'Murk Gland'] },
+  duneveil: { materials: 14, parts: ['Duneveil Scale', 'Sand Pearl', 'Veil Fin'] },
+  ashlord: { materials: 18, parts: ['Ashlord Horn', 'Elder Scale', 'Magma Heart'] },
 };
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -192,6 +212,8 @@ export function defaultSave() {
     bestScore: 0, unlockedHunt: 0, huntsCleared: 0, materials: 0,
     weaponType: 'blade', bladeTier: 0, bowTier: 0, armorTier: 0, muted: false,
     elementType: 'fire', elementTier: 0,
+    captures: 0, partBreaks: 0,
+    look: { ...DEFAULT_LOOK },
   };
 }
 
@@ -211,6 +233,9 @@ export function mergeSave(raw) {
   s.elementTier = num(raw.elementTier, 0, ELEMENTS.length - 1, 0);
   s.elementType = ELEMENT_TYPES.includes(raw.elementType) ? raw.elementType : 'fire';
   s.muted = raw.muted === true;
+  s.captures = num(raw.captures, 0, 99999, 0);
+  s.partBreaks = num(raw.partBreaks, 0, 99999, 0);
+  s.look = mergeLook(raw.look);
   return s;
 }
 
@@ -312,4 +337,74 @@ export const COMPANION = { pokeDamage: 4, pokeCooldown: 2.4, healAmount: 12, hea
 export function shouldCompanionHeal(hunterHp, hunterMaxHp, healCooldownRemaining) {
   return healCooldownRemaining <= 0 && hunterHp > 0 &&
     hunterHp < hunterMaxHp * COMPANION.healBelowFraction;
+}
+
+// ---------- v0.5: eight hunts, customization, hunter record ----------
+
+/** Ashlord-style two-phase enrage: phase 1 <=65% HP, phase 2 <=35% HP. */
+export function enragePhase(hp, maxHp, twoPhase = false) {
+  if (hp <= 0) return 0;
+  if (twoPhase) return hp <= maxHp * 0.35 ? 2 : hp <= maxHp * 0.65 ? 1 : 0;
+  return isEnraged(hp, maxHp) ? 1 : 0;
+}
+
+/** Ground hazards: movement slow factor and tick damage by zone kind. */
+export function zoneSlowFactor(kind) {
+  return kind === 'web' ? 0.45 : kind === 'murk' ? 0.55 : kind === 'ice' ? 0.75 : 1;
+}
+export function zoneTickDamage(kind) {
+  return kind === 'lava' ? 14 : kind === 'venom' ? 7 : kind === 'ice' ? 4 : 0;
+}
+
+// --- character customization options (ids are saved; colors are CSS hex) ---
+export const HAIR_STYLES = [
+  { id: 'spiky', name: 'Spiky' }, { id: 'long', name: 'Long' }, { id: 'mohawk', name: 'Mohawk' },
+];
+export const HAIR_COLORS = [
+  { id: 'brown', name: 'Brown', color: '#4a3220' }, { id: 'black', name: 'Black', color: '#1c1a18' },
+  { id: 'blond', name: 'Blond', color: '#e3b959' }, { id: 'crimson', name: 'Crimson', color: '#a83232' },
+  { id: 'teal', name: 'Teal', color: '#1f7a7a' }, { id: 'silver', name: 'Silver', color: '#cfd4d8' },
+];
+export const ARMOR_COLORS = [
+  { id: 'hunter', name: 'Hunter Green', color: '#6b7a52' }, { id: 'crimson', name: 'Crimson', color: '#8a3232' },
+  { id: 'azure', name: 'Azure', color: '#2e5f8a' }, { id: 'violet', name: 'Violet', color: '#5c4a72' },
+  { id: 'gold', name: 'Gold', color: '#a8862e' }, { id: 'obsidian', name: 'Obsidian', color: '#2b2b30' },
+];
+export const SCARF_COLORS = [
+  { id: 'gold', name: 'Gold', color: '#e8b34b' }, { id: 'crimson', name: 'Crimson', color: '#c23b4e' },
+  { id: 'teal', name: 'Teal', color: '#2a9d8f' }, { id: 'violet', name: 'Violet', color: '#7b5ea7' },
+  { id: 'white', name: 'White', color: '#f0ead8' },
+];
+export const MISO_FURS = [
+  { id: 'ginger', name: 'Ginger', color: '#e8a04c', color2: '#f2b266' },
+  { id: 'grey', name: 'Grey', color: '#8a8d94', color2: '#a9adb5' },
+  { id: 'black', name: 'Black', color: '#33302e', color2: '#4a4642' },
+  { id: 'cream', name: 'Cream', color: '#e8dcc0', color2: '#f4ecd8' },
+  { id: 'calico', name: 'Calico', color: '#c97b4a', color2: '#e8dcc0' },
+];
+export const DEFAULT_LOOK = {
+  hairStyle: 'spiky', hairColor: 'brown', armorColor: 'hunter',
+  scarfColor: 'gold', misoFur: 'ginger', misoScarf: 'crimson',
+};
+const LOOK_OPTIONS = {
+  hairStyle: HAIR_STYLES, hairColor: HAIR_COLORS, armorColor: ARMOR_COLORS,
+  scarfColor: SCARF_COLORS, misoFur: MISO_FURS, misoScarf: SCARF_COLORS,
+};
+/** Validate a saved look; unknown/missing fields fall back to defaults (old saves migrate). */
+export function mergeLook(raw) {
+  const look = { ...DEFAULT_LOOK };
+  if (!raw || typeof raw !== 'object') return look;
+  for (const [key, options] of Object.entries(LOOK_OPTIONS))
+    if (options.some(o => o.id === raw[key])) look[key] = raw[key];
+  return look;
+}
+export function lookOption(key, id) {
+  return (LOOK_OPTIONS[key] ?? []).find(o => o.id === id) ?? (LOOK_OPTIONS[key] ?? [])[0] ?? null;
+}
+/** Next option id in a customization list (menu cycling). */
+export function nextLookOption(key, id) {
+  const options = LOOK_OPTIONS[key] ?? [];
+  if (!options.length) return id;
+  const i = options.findIndex(o => o.id === id);
+  return options[(i + 1) % options.length].id;
 }
