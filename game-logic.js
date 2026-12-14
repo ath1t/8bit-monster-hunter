@@ -5,10 +5,10 @@
 export const WEAPON_TYPES = ['blade', 'bow'];
 
 export const MONSTERS = [
-  { id: 'bristleback', name: 'Bristleback', title: 'the Charging Boar', hp: 220, speed: 62, radius: 34, contactDamage: 10, enrages: false },
-  { id: 'venomloom', name: 'Venomloom', title: 'the Web Spider', hp: 340, speed: 74, radius: 36, contactDamage: 12, enrages: false },
-  { id: 'cindermaw', name: 'Cindermaw', title: 'the Ember Wyvern', hp: 560, speed: 82, radius: 46, contactDamage: 16, enrages: true },
-  { id: 'stormcoil', name: 'Stormcoil', title: 'the Electric Serpent', hp: 760, speed: 96, radius: 42, contactDamage: 18, enrages: true },
+  { id: 'bristleback', name: 'Bristleback', title: 'the Charging Boar', hp: 220, speed: 62, radius: 34, contactDamage: 10, enrages: false, weakness: 'fire' },
+  { id: 'venomloom', name: 'Venomloom', title: 'the Web Spider', hp: 340, speed: 74, radius: 36, contactDamage: 12, enrages: false, weakness: 'thunder' },
+  { id: 'cindermaw', name: 'Cindermaw', title: 'the Ember Wyvern', hp: 560, speed: 82, radius: 46, contactDamage: 16, enrages: true, weakness: 'ice' },
+  { id: 'stormcoil', name: 'Stormcoil', title: 'the Electric Serpent', hp: 760, speed: 96, radius: 42, contactDamage: 18, enrages: true, weakness: 'fire' },
 ];
 
 export const BLADES = [
@@ -33,6 +33,17 @@ export const ARMORS = [
   { name: 'Chitin Set', defense: 6 },
   { name: 'Ember Scale Set', defense: 10 },
   { name: 'Stormcoil Set', defense: 14 },
+];
+
+export const ELEMENT_TYPES = ['fire', 'ice', 'thunder'];
+
+/** Weapon element upgrade track: power = bonus damage vs a weak monster. */
+export const ELEMENTS = [
+  { name: 'No Element', power: 0 },
+  { name: 'Element I', power: 5 },
+  { name: 'Element II', power: 9 },
+  { name: 'Element III', power: 14 },
+  { name: 'Element IV', power: 20 },
 ];
 
 export const HUNTER = {
@@ -111,6 +122,7 @@ const TRACKS = {
   blade: { table: BLADES, key: 'bladeTier', baseCost: 2 },
   bow: { table: BOWS, key: 'bowTier', baseCost: 2 },
   armor: { table: ARMORS, key: 'armorTier', baseCost: 2 },
+  element: { table: ELEMENTS, key: 'elementTier', baseCost: 3 },
 };
 
 /** Material cost to go from `tier` to tier+1, or null at max tier. */
@@ -179,6 +191,7 @@ export function defaultSave() {
   return {
     bestScore: 0, unlockedHunt: 0, huntsCleared: 0, materials: 0,
     weaponType: 'blade', bladeTier: 0, bowTier: 0, armorTier: 0, muted: false,
+    elementType: 'fire', elementTier: 0,
   };
 }
 
@@ -195,6 +208,108 @@ export function mergeSave(raw) {
   s.bowTier = num(raw.bowTier, 0, BOWS.length - 1, 0);
   s.armorTier = num(raw.armorTier, 0, ARMORS.length - 1, 0);
   s.weaponType = WEAPON_TYPES.includes(raw.weaponType) ? raw.weaponType : 'blade';
+  s.elementTier = num(raw.elementTier, 0, ELEMENTS.length - 1, 0);
+  s.elementType = ELEMENT_TYPES.includes(raw.elementType) ? raw.elementType : 'fire';
   s.muted = raw.muted === true;
   return s;
+}
+
+// ---------- v0.3: Monster Hunter-inspired systems (original implementation) ----------
+
+/** Bonus elemental damage: full power vs the monster's weakness, a third otherwise. */
+export function elementalBonus(elementType, elementTier, monsterWeakness) {
+  const power = ELEMENTS[clamp(elementTier | 0, 0, ELEMENTS.length - 1)].power;
+  if (power === 0 || !ELEMENT_TYPES.includes(elementType)) return 0;
+  return elementType === monsterWeakness ? power : Math.ceil(power / 3);
+}
+
+// --- part breaks: head and tail have their own HP pools ---
+export const PART_FRACTIONS = { head: 0.25, tail: 0.2 };
+export const PART_BONUS_MATERIALS = { head: 1, tail: 2 };
+
+export function partMaxHp(monsterMaxHp, part) {
+  return Math.max(1, Math.round(monsterMaxHp * (PART_FRACTIONS[part] ?? 0.25)));
+}
+
+/** Which part a hit lands on, from the angle of the hit point around the monster. */
+export function partHitZone(monsterAngle, hitAngle) {
+  let diff = hitAngle - monsterAngle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  if (Math.abs(diff) <= Math.PI / 3) return 'head';
+  if (Math.abs(diff) >= (2 * Math.PI) / 3) return 'tail';
+  return 'body';
+}
+
+/** Apply damage to a part pool. Returns the new pool and whether it just broke. */
+export function damagePart(partHp, amount) {
+  const hp = Math.max(0, partHp - amount);
+  return { hp, broken: hp <= 0, justBroken: partHp > 0 && hp <= 0 };
+}
+
+/** A broken tail weakens tail-driven attacks (tail sweep, coiling dash). */
+export function tailAttackFactor(tailBroken) { return tailBroken ? 0.5 : 1; }
+
+// --- capture: monsters limp and can be captured below 15% HP ---
+export const CAPTURE_THRESHOLD = 0.15;
+export const CAPTURE_KITS_PER_HUNT = 2;
+
+export function isCapturable(hp, maxHp) {
+  return hp > 0 && hp <= maxHp * CAPTURE_THRESHOLD;
+}
+/** Limping = capturable: slower movement, longer attack cooldowns. */
+export function isLimping(hp, maxHp) { return isCapturable(hp, maxHp); }
+export function limpSpeedFactor(hp, maxHp) { return isLimping(hp, maxHp) ? 0.55 : 1; }
+
+/** Capturing pays better than slaying: bonus score and materials. */
+export function captureBonus(huntIndex) {
+  return { score: 300 + huntIndex * 150, materials: 2 };
+}
+
+// --- pre-hunt meal buffs (one per hunt) ---
+export const MEALS = [
+  { id: 'hp', name: 'Hearty Meal', desc: '+30 max HP' },
+  { id: 'attack', name: 'Fierce Meal', desc: '+15% attack' },
+  { id: 'stamina', name: 'Runner Meal', desc: '+40 max stamina' },
+];
+
+export function mealBuff(mealId) {
+  switch (mealId) {
+    case 'hp': return { maxHpBonus: 30, attackMul: 1, staminaBonus: 0 };
+    case 'attack': return { maxHpBonus: 0, attackMul: 1.15, staminaBonus: 0 };
+    case 'stamina': return { maxHpBonus: 0, attackMul: 1, staminaBonus: 40 };
+    default: return { maxHpBonus: 0, attackMul: 1, staminaBonus: 0 };
+  }
+}
+
+// --- sharpness: depletes on hits, damage falls off, whetstone restores ---
+export const SHARPNESS = { max: 100, perHit: 4, perHeavyHit: 6, whetstoneDuration: 1.6 };
+
+export function sharpnessTier(value) {
+  if (value >= 60) return 'sharp';
+  if (value >= 30) return 'dull';
+  return 'blunt';
+}
+export function sharpnessMultiplier(value) {
+  const tier = sharpnessTier(clamp(value, 0, SHARPNESS.max));
+  return tier === 'sharp' ? 1 : tier === 'dull' ? 0.85 : 0.65;
+}
+export function depleteSharpness(value, heavy) {
+  return clamp(value - (heavy ? SHARPNESS.perHeavyHit : SHARPNESS.perHit), 0, SHARPNESS.max);
+}
+
+// --- flash bomb: stuns/interrupts; weaker if the monster is not facing you ---
+export const FLASH_BOMBS_PER_HUNT = 2;
+
+export function flashStunDuration(facingHunter, enraged) {
+  const base = facingHunter ? 3 : 1.2;
+  return enraged ? base * 0.7 : base;
+}
+
+// --- companion cat ---
+export const COMPANION = { pokeDamage: 4, pokeCooldown: 2.4, healAmount: 12, healCooldown: 18, healBelowFraction: 0.6 };
+
+export function shouldCompanionHeal(hunterHp, hunterMaxHp, healCooldownRemaining) {
+  return healCooldownRemaining <= 0 && hunterHp > 0 &&
+    hunterHp < hunterMaxHp * COMPANION.healBelowFraction;
 }

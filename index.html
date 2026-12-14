@@ -24,7 +24,7 @@
   .bar-row .lbl{width:34px;color:var(--muted)}
   .bar{flex:1;height:12px;background:#0a0c14;border:2px solid var(--line);image-rendering:pixelated}
   .bar>i{display:block;height:100%;width:100%;transition:width .12s steps(6)}
-  #hpFill{background:var(--hp)} #stamFill{background:var(--stam)} #monFill{background:var(--danger)}
+  #hpFill{background:var(--hp)} #stamFill{background:var(--stam)} #monFill{background:var(--danger)} #sharpFill{background:#7fd4ff}
   .meta{font-size:12px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
   .meta b{color:var(--ink)}
   button{font:inherit;color:var(--ink);background:var(--panel2);border:2px solid var(--line);
@@ -72,6 +72,7 @@
   <div class="hud" aria-label="Health and stamina">
     <div class="bar-row"><span class="lbl">HP</span><div class="bar"><i id="hpFill"></i></div><span id="hpText">100</span></div>
     <div class="bar-row"><span class="lbl">STAM</span><div class="bar"><i id="stamFill"></i></div><span id="stamText">100</span></div>
+    <div class="bar-row"><span class="lbl">SHRP</span><div class="bar"><i id="sharpFill"></i></div><span id="sharpText">sharp</span></div>
     <div class="bar-row"><span class="lbl" id="monLbl">FOE</span><div class="bar"><i id="monFill"></i></div><span id="monText">—</span></div>
   </div>
   <div class="meta">
@@ -79,7 +80,7 @@
     <span>Score <b id="scoreText">0</b></span>
     <span>Best <b id="bestText">0</b></span>
     <span>Materials <b id="matText">0</b></span>
-    <span>Potion <b id="potText">3</b></span>
+    <span>Item <b id="itemText">Potion ×3</b></span>
   </div>
   <button class="icon-btn" id="pauseBtn" aria-label="Pause">II</button>
   <button class="icon-btn" id="muteBtn" aria-label="Mute sound">SND</button>
@@ -93,15 +94,18 @@
     <section class="overlay" id="menu">
       <h2>Choose your hunt</h2>
       <p>Four monsters. Blade up close, or bow from range. Dodge through red telegraphs,
-         carve loot, upgrade gear. Clear all four hunts to win.</p>
+         break parts, capture limping monsters, carve loot, upgrade gear. Your cat Miso
+         hunts beside you. Clear all four hunts to win.</p>
       <div class="row" role="group" aria-label="Weapon">
         <button id="wpnBlade">Blade</button>
         <button id="wpnBow">Bow</button>
       </div>
+      <div class="row" id="mealRow" role="group" aria-label="Pre-hunt meal"></div>
+      <div class="row" id="elemRow" role="group" aria-label="Weapon element"></div>
       <p id="gearText" style="font-size:12.5px"></p>
       <div class="row" id="huntRow"></div>
       <p style="font-size:12.5px">WASD/arrows move · J attack · K heavy (hold with bow to charge) ·
-         L roll · H potion · Q swap weapon · P pause</p>
+         L roll · E use item · F cycle item (potion/flash/capture/whetstone) · Q swap weapon · P pause</p>
     </section>
 
     <section class="overlay" id="loot" hidden>
@@ -115,7 +119,10 @@
         <button id="upBlade"></button>
         <button id="upBow"></button>
         <button id="upArmor"></button>
+        <button id="upElement"></button>
       </div>
+      <div class="row" id="lootMealRow" role="group" aria-label="Pre-hunt meal"></div>
+      <div class="row" id="lootElemRow" role="group" aria-label="Weapon element"></div>
       <div class="row">
         <button class="primary" id="nextBtn">Next hunt</button>
         <button id="lootMenuBtn">Menu</button>
@@ -145,18 +152,20 @@
   <div id="stick" aria-label="Move joystick"><div id="nub"></div></div>
   <div class="btns">
     <button id="btnWpn" aria-label="Swap weapon">WPN</button>
-    <button id="btnPot" aria-label="Potion">POT</button>
+    <button id="btnCycle" aria-label="Cycle item">NEXT</button>
     <button id="btnRoll" aria-label="Dodge roll">ROLL</button>
     <button id="btnHvy" aria-label="Heavy attack, hold to charge bow">HVY</button>
     <button id="btnAtk" aria-label="Attack">ATK</button>
-    <button id="btnPause" aria-label="Pause">II</button>
+    <button id="btnItem" aria-label="Use selected item">POT×3</button>
   </div>
 </div>
 
 <footer>
   <b>Controls:</b> WASD / arrows move · <b>J</b> attack · <b>K</b> heavy (with the bow, hold K / HVY to charge, release to loose) ·
-  <b>L</b> dodge roll (i-frames) · <b>H</b> potion · <b>Q</b> swap blade/bow · <b>P</b> pause.
-  Touch: left joystick + ATK / HVY / ROLL / POT. Progress saves in this browser (localStorage).
+  <b>L</b> dodge roll (i-frames) · <b>E</b> use item · <b>F</b> cycle item (potion / flash bomb / capture kit / whetstone) ·
+  <b>H</b> potion · <b>Q</b> swap blade/bow · <b>P</b> pause.
+  Touch: left joystick + ATK / HVY / ROLL / ITEM / NEXT. Hit head/tail to break parts; capture monsters
+  once they limp (under 15% HP); sharpen before your weapon goes blunt. Progress saves in this browser (localStorage).
 </footer>
 
 <script type="module">
@@ -165,6 +174,11 @@ import {
   spendStamina, regenStamina, isInvulnerable, usePotion, lootFor, upgradeCost,
   canAfford, applyUpgrade, scoreFor, checkOutcome, isEnraged, inSwingArc,
   defaultSave, mergeSave, lightningDamage, nextHunt, isCampaignComplete, arrowSpeed,
+  ELEMENT_TYPES, ELEMENTS, elementalBonus, partMaxHp, partHitZone, damagePart,
+  tailAttackFactor, PART_BONUS_MATERIALS, isCapturable, isLimping, limpSpeedFactor,
+  captureBonus, MEALS, mealBuff, SHARPNESS, sharpnessTier, sharpnessMultiplier,
+  depleteSharpness, FLASH_BOMBS_PER_HUNT, CAPTURE_KITS_PER_HUNT, flashStunDuration,
+  COMPANION, shouldCompanionHeal,
 } from './game-logic.js';
 
 const W = 960, H = 540;
@@ -209,6 +223,11 @@ const sfx = {
   win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .16, 'square', .05), i * 120)),
   lose: () => [392, 330, 262, 196].forEach((f, i) => setTimeout(() => beep(f, .2, 'triangle', .06), i * 150)),
   upgrade: () => { beep(784, .1, 'square', .05); setTimeout(() => beep(1175, .16, 'square', .05), 90); },
+  meow: () => beep(720, .16, 'triangle', .05, 260),
+  breakPart: () => { beep(240, .12, 'square', .07, -120); setTimeout(() => beep(960, .14, 'square', .05), 80); },
+  flash: () => beep(1900, .2, 'sawtooth', .06, -1500),
+  capture: () => [659, 784, 988, 1319].forEach((f, i) => setTimeout(() => beep(f, .15, 'triangle', .06), i * 110)),
+  sharpen: () => { beep(1400, .08, 'square', .03, -500); setTimeout(() => beep(1600, .08, 'square', .03, -500), 160); },
 };
 
 // ---------- game state ----------
@@ -220,7 +239,15 @@ const ARENAS = [
 ];
 let mode = 'menu'; // menu | hunt | loot | end | pause
 let huntIndex = 0, runScore = 0, huntTime = 0, shake = 0, bannerT = 0;
-let hunter, monster, arrows, shots, telegraphs, zones, strikes, particles, floaters;
+let hunter, monster, companion, arrows, shots, telegraphs, zones, strikes, particles, floaters;
+let selectedMeal = 'hp';
+const ITEM_DEFS = [
+  { id: 'potion', label: 'Potion', short: 'POT' },
+  { id: 'flash', label: 'Flash Bomb', short: 'FLSH' },
+  { id: 'capture', label: 'Capture Kit', short: 'CAPT' },
+  { id: 'whetstone', label: 'Whetstone', short: 'WHET' },
+];
+let selectedItem = 0;
 const keys = new Set();
 const joy = { x: 0, y: 0, id: null };
 
@@ -230,16 +257,23 @@ function weaponName() { return (save.weaponType === 'bow' ? BOWS : BLADES)[weapo
 function startHunt(i) {
   huntIndex = i; huntTime = 0; shake = 0;
   const def = MONSTERS[i];
-  hunter = { x: W/2, y: H - 110, vx: 0, vy: 0, angle: -Math.PI/2, hp: HUNTER.maxHp,
-    stamina: HUNTER.maxStamina, stamDelay: 0, potions: HUNTER.potionsPerHunt,
-    rollT: -1, rollDx: 0, rollDy: -1, atkCd: 0, hurtCd: 0, swingT: 0, swingHeavy: false,
+  const buff = mealBuff(selectedMeal);
+  hunter = { x: W/2, y: H - 110, vx: 0, vy: 0, angle: -Math.PI/2,
+    maxHp: HUNTER.maxHp + buff.maxHpBonus, maxStamina: HUNTER.maxStamina + buff.staminaBonus,
+    attackMul: buff.attackMul, sharpness: SHARPNESS.max, sharpening: 0,
+    items: { potion: HUNTER.potionsPerHunt, flash: FLASH_BOMBS_PER_HUNT, capture: CAPTURE_KITS_PER_HUNT, whetstone: Infinity },
+    stamDelay: 0, rollT: -1, rollDx: 0, rollDy: -1, atkCd: 0, hurtCd: 0, swingT: 0, swingHeavy: false,
     charging: false, charge: 0, walkT: 0 };
+  hunter.hp = hunter.maxHp; hunter.stamina = hunter.maxStamina;
+  companion = { x: W/2 - 56, y: H - 84, angle: -Math.PI/2, atkCd: 1.2, healCd: 6, walkT: 0, pokeT: 0 };
   monster = { def, x: W/2, y: 150, vx: 0, vy: 0, hp: def.hp, maxHp: def.hp,
     state: 'stalk', t: 0, cd: 1.6, angle: Math.PI/2, flash: 0, enraged: false,
-    tx: 0, ty: 0, seed: Math.random() * 10 };
+    tx: 0, ty: 0, seed: Math.random() * 10, captured: false, stunDur: 0,
+    parts: { head: { hp: partMaxHp(def.hp, 'head'), broken: false },
+             tail: { hp: partMaxHp(def.hp, 'tail'), broken: false } } };
   arrows = []; shots = []; telegraphs = []; zones = []; strikes = []; particles = []; floaters = [];
   mode = 'hunt'; showOnly(null);
-  banner(`${def.name}`, `${def.title} — Hunt ${i + 1} of ${MONSTERS.length}`);
+  banner(`${def.name}`, `${def.title} — Hunt ${i + 1} of ${MONSTERS.length} · Weak to ${def.weakness} · ${MEALS.find(m => m.id === selectedMeal).name}`);
   sfx.roar(); updateHud();
 }
 
@@ -268,9 +302,26 @@ function hurtHunter(raw, kx = 0, ky = 0) {
   shake = Math.max(shake, 6); burst(hunter.x, hunter.y, '#ef476f', 12); floater(hunter.x, hunter.y - 30, `-${dmg}`, '#ef476f');
   sfx.hurt(); updateHud();
 }
-function hurtMonster(dmg, x, y) {
+function hurtMonster(dmg, x, y, opts = {}) {
   monster.hp -= dmg; monster.flash = 0.12;
   burst(x, y, '#ffd166', 8); floater(x, y - 24, `${dmg}`); sfx.hit();
+  if (opts.part !== false && monster.parts) {
+    const zone = partHitZone(monster.angle, Math.atan2(y - monster.y, x - monster.x));
+    const part = monster.parts[zone];
+    if (part && !part.broken) {
+      const r = damagePart(part.hp, dmg);
+      part.hp = r.hp;
+      if (r.justBroken) {
+        part.broken = true;
+        banner(`${zone.toUpperCase()} BROKEN!`, `Bonus loot secured${zone === 'tail' ? ' — tail attacks weakened' : ''}`);
+        burst(x, y, '#ffe45e', 26, 230); shake = Math.max(shake, 5); sfx.breakPart();
+      }
+    }
+  }
+  if (isLimping(monster.hp, monster.maxHp) && !monster.limpAnnounced && monster.hp > 0) {
+    monster.limpAnnounced = true;
+    banner(`${monster.def.name} is limping!`, 'Capture it now with a Capture Kit for bonus rewards');
+  }
   if (monster.def.enrages && !monster.enraged && isEnraged(monster.hp, monster.maxHp)) {
     monster.enraged = true; banner('ENRAGED!', `${monster.def.name} fights faster and hits harder`);
     sfx.roar(); shake = Math.max(shake, 8);
@@ -289,30 +340,37 @@ function aimAngle() { // gentle aim assist toward the monster
   return Math.abs(d) < 0.65 ? toMon : hunter.angle;
 }
 function attack(heavy, charge = 0) {
-  if (mode !== 'hunt' || hunter.atkCd > 0 || hunter.rollT >= 0) return;
+  if (mode !== 'hunt' || hunter.atkCd > 0 || hunter.rollT >= 0 || hunter.sharpening > 0) return;
   const isBow = save.weaponType === 'bow';
   const cost = isBow ? (heavy ? HUNTER.bowChargeStamina : HUNTER.bowShotStamina)
                      : (heavy ? HUNTER.heavyStamina : HUNTER.lightStamina);
   if (!trySpend(cost)) { floater(hunter.x, hunter.y - 30, 'NO STAMINA', '#b8bdd6'); return; }
   hunter.atkCd = isBow ? (heavy ? 0.55 : 0.34) : (heavy ? 0.62 : 0.36);
   hunter.swingT = 0.22; hunter.swingHeavy = heavy;
-  const dmg = calcDamage(save.weaponType, weaponTier(), heavy, charge);
+  const dmg = Math.max(1, Math.round(calcDamage(save.weaponType, weaponTier(), heavy, charge) *
+    sharpnessMultiplier(hunter.sharpness) * hunter.attackMul)) +
+    elementalBonus(save.elementType, save.elementTier, monster.def.weakness);
   if (isBow) {
     const a = aimAngle(), sp = arrowSpeed(heavy ? charge : 0);
     arrows.push({ x: hunter.x + Math.cos(a) * 20, y: hunter.y + Math.sin(a) * 20,
-      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, t: 0, charged: heavy && charge > 0.5 });
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, t: 0, heavy, charged: heavy && charge > 0.5 });
     heavy && charge > 0.5 ? sfx.charged() : sfx.shoot();
   } else {
     sfx.swing();
     const range = 92 + monster.def.radius;
-    if (inSwingArc({ x: hunter.x, y: hunter.y, angle: aimAngle() }, monster, range, heavy ? 2.0 : 2.4))
-      hurtMonster(dmg, monster.x, monster.y);
+    if (inSwingArc({ x: hunter.x, y: hunter.y, angle: aimAngle() }, monster, range, heavy ? 2.0 : 2.4)) {
+      // hit point on the monster's edge nearest the hunter decides head/tail/body
+      const ha = Math.atan2(hunter.y - monster.y, hunter.x - monster.x);
+      hurtMonster(dmg, monster.x + Math.cos(ha) * monster.def.radius * 0.8,
+        monster.y + Math.sin(ha) * monster.def.radius * 0.8);
+      wearSharpness(heavy);
+    }
   }
   updateHud();
 }
 function startCharge() {
   if (mode !== 'hunt' || save.weaponType !== 'bow') { attack(true); return; }
-  if (hunter.atkCd <= 0 && hunter.rollT < 0) { hunter.charging = true; hunter.charge = 0; }
+  if (hunter.atkCd <= 0 && hunter.rollT < 0 && hunter.sharpening <= 0) { hunter.charging = true; hunter.charge = 0; }
 }
 function releaseCharge() {
   if (!hunter?.charging) return;
@@ -321,6 +379,7 @@ function releaseCharge() {
 }
 function roll() {
   if (mode !== 'hunt' || hunter.rollT >= 0 || hunter.charging) return;
+  hunter.sharpening = 0; // rolling cancels sharpening — you stay vulnerable while whetting
   if (!trySpend(HUNTER.rollStamina)) { floater(hunter.x, hunter.y - 30, 'NO STAMINA', '#b8bdd6'); return; }
   const mv = moveVector();
   const len = Math.hypot(mv.x, mv.y);
@@ -330,11 +389,57 @@ function roll() {
 }
 function potion() {
   if (mode !== 'hunt') return;
-  const r = usePotion(hunter.hp, HUNTER.maxHp, hunter.potions);
+  const r = usePotion(hunter.hp, hunter.maxHp, hunter.items.potion);
   if (!r.ok) return;
-  hunter.hp = r.hp; hunter.potions = r.potions;
+  hunter.hp = r.hp; hunter.items.potion = r.potions;
   floater(hunter.x, hunter.y - 30, '+40 HP', '#57cc5e'); burst(hunter.x, hunter.y, '#57cc5e', 10, 80);
   sfx.potion(); updateHud();
+}
+function wearSharpness(heavy) {
+  const before = sharpnessTier(hunter.sharpness);
+  hunter.sharpness = depleteSharpness(hunter.sharpness, heavy);
+  const after = sharpnessTier(hunter.sharpness);
+  if (after !== before) floater(hunter.x, hunter.y - 36, after === 'blunt' ? 'BLUNT! Sharpen!' : 'Weapon dull', '#7fd4ff');
+}
+function itemCount(id) { return hunter?.items?.[id] ?? 0; }
+function cycleItem() {
+  selectedItem = (selectedItem + 1) % ITEM_DEFS.length;
+  if (hunter) floater(hunter.x, hunter.y - 36, ITEM_DEFS[selectedItem].label, '#b8bdd6');
+  updateHud();
+}
+function useItem() {
+  if (mode !== 'hunt') return;
+  const id = ITEM_DEFS[selectedItem].id;
+  if (id === 'potion') return potion();
+  if (id === 'whetstone') {
+    if (hunter.sharpness >= SHARPNESS.max) { floater(hunter.x, hunter.y - 30, 'Already sharp', '#b8bdd6'); return; }
+    if (hunter.sharpening > 0 || hunter.rollT >= 0) return;
+    hunter.sharpening = SHARPNESS.whetstoneDuration; hunter.charging = false; hunter.charge = 0;
+    sfx.sharpen(); floater(hunter.x, hunter.y - 36, 'Sharpening…', '#7fd4ff'); return;
+  }
+  if (itemCount(id) <= 0) { floater(hunter.x, hunter.y - 30, `No ${ITEM_DEFS[selectedItem].label}s`, '#b8bdd6'); return; }
+  if (id === 'flash') {
+    hunter.items.flash--;
+    const facing = Math.abs(normAngle(angleToHunter() - monster.angle)) < Math.PI / 2;
+    monster.state = 'stunned'; monster.t = 0;
+    monster.stunDur = flashStunDuration(facing, monster.enraged);
+    telegraphs = []; burst(monster.x, monster.y - 30, '#ffffff', 30, 280);
+    floater(monster.x, monster.y - monster.def.radius - 18, 'FLASH! Stunned', '#ffffff');
+    sfx.flash(); updateHud(); return;
+  }
+  if (id === 'capture') {
+    if (distToHunter() > 240) { floater(hunter.x, hunter.y - 30, 'Get closer to trap!', '#b8bdd6'); return; }
+    hunter.items.capture--;
+    burst(monster.x, monster.y, '#57cc5e', 24, 200); sfx.capture();
+    if (isCapturable(monster.hp, monster.maxHp)) {
+      monster.captured = true; banner('CAPTURED!', `${monster.def.name} is in the trap`);
+      onWin(true);
+    } else {
+      monster.state = 'stunned'; monster.t = 0; monster.stunDur = 1; telegraphs = [];
+      floater(monster.x, monster.y - monster.def.radius - 18, 'Broke free! Wait until it limps', '#ef476f');
+    }
+    updateHud();
+  }
 }
 function swapWeapon() {
   save.weaponType = save.weaponType === 'bow' ? 'blade' : 'bow';
@@ -377,18 +482,20 @@ function summonLightning(count, dmg) {
 
 function updateMonster(dt) {
   const m = monster, def = m.def;
-  const speedMul = m.enraged ? 1.35 : 1;
+  const speedMul = (m.enraged ? 1.35 : 1) * limpSpeedFactor(m.hp, m.maxHp);
   const dmgMul = m.enraged ? 1.25 : 1;
   m.t += dt; m.flash = Math.max(0, m.flash - dt);
   const d = distToHunter();
 
-  if (m.state === 'stalk') {
+  if (m.state === 'stunned') {
+    if (m.t >= m.stunDur) { m.state = 'stalk'; m.t = 0; m.cd = 1; }
+  } else if (m.state === 'stalk') {
     m.cd -= dt;
     if (def.id === 'venomloom') { // keep range, strafe
       const want = 260, a = angleToHunter() + Math.PI / 2;
       const radial = d < want - 30 ? -1 : d > want + 30 ? 1 : 0;
-      m.x = clamp(m.x + (Math.cos(angleToHunter()) * radial + Math.cos(a) * 0.7) * def.speed * dt, 40, W - 40);
-      m.y = clamp(m.y + (Math.sin(angleToHunter()) * radial + Math.sin(a) * 0.7) * def.speed * dt, 40, H - 40);
+      m.x = clamp(m.x + (Math.cos(angleToHunter()) * radial + Math.cos(a) * 0.7) * def.speed * speedMul * dt, 40, W - 40);
+      m.y = clamp(m.y + (Math.sin(angleToHunter()) * radial + Math.sin(a) * 0.7) * def.speed * speedMul * dt, 40, H - 40);
       m.angle = angleToHunter();
     } else if (def.id === 'stormcoil') { // slither: sine sway toward hunter
       const a = angleToHunter() + Math.sin(huntTime * 3.2 + m.seed) * 0.55;
@@ -408,10 +515,13 @@ function updateMonster(dt) {
     m.y = clamp(m.y + Math.sin(m.angle) * sp * dt, 36, H - 36);
     burst(m.x, m.y, ARENAS[huntIndex].accent, 1, 40);
     if (d < def.radius + HUNTER.radius + 6)
-      hurtHunter(Math.round((m.state === 'charge' ? 20 : 22) * dmgMul), Math.cos(m.angle) * 46, Math.sin(m.angle) * 46);
+      hurtHunter(Math.round((m.state === 'charge' ? 20 : 22) * dmgMul *
+        (m.state === 'dash' ? tailAttackFactor(m.parts?.tail.broken) : 1)),
+        Math.cos(m.angle) * 46, Math.sin(m.angle) * 46);
     if (m.t >= m.moveDur) { m.state = 'recover'; m.t = 0; m.recoverDur = m.state === 'charge' ? 1.1 : 0.7; }
   } else if (m.state === 'recover') {
-    if (m.t >= (m.recoverDur ?? 0.8)) { m.state = 'stalk'; m.t = 0; m.cd = (m.enraged ? 0.9 : 1.5) + Math.random() * 0.7; }
+    if (m.t >= (m.recoverDur ?? 0.8)) { m.state = 'stalk'; m.t = 0;
+      m.cd = ((m.enraged ? 0.9 : 1.5) + Math.random() * 0.7) * (isLimping(m.hp, m.maxHp) ? 1.7 : 1); }
   }
 
   // contact damage
@@ -420,6 +530,7 @@ function updateMonster(dt) {
 }
 
 function beginTelegraph(attackKind, dur, draw) {
+  if (isLimping(monster.hp, monster.maxHp)) dur *= 1.3; // limping monsters wind up slower
   monster.state = 'telegraph'; monster.t = 0; monster.teleDur = dur;
   monster.pending = attackKind; telegraph(draw.kind, { ...draw, dur });
   beep(220, .12, 'square', .04);
@@ -465,7 +576,7 @@ function executeAttack(dmgMul) {
     const n = m.enraged ? 5 : 3;
     for (let i = 0; i < n; i++) fireShot(a + (i - (n - 1) / 2) * 0.22, 300, Math.round(18 * dmgMul), '#ff8c42', 11, 'fire');
   } else if (kind === 'tailsweep') {
-    if (d <= 165 && d >= 40) hurtHunter(Math.round(20 * dmgMul), Math.cos(a) * 52, Math.sin(a) * 52);
+    if (d <= 165 && d >= 40) hurtHunter(Math.round(20 * dmgMul * tailAttackFactor(m.parts?.tail.broken)), Math.cos(a) * 52, Math.sin(a) * 52);
     burst(m.x, m.y, '#e07a3f', 22, 220);
   } else if (kind === 'lightning') {
     summonLightning(m.enraged ? 5 : 3, Math.round(24 * dmgMul));
@@ -485,7 +596,12 @@ function update(dt) {
   h.atkCd = Math.max(0, h.atkCd - dt); h.hurtCd = Math.max(0, h.hurtCd - dt);
   h.swingT = Math.max(0, h.swingT - dt);
   h.stamDelay = Math.max(0, h.stamDelay - dt);
-  h.stamina = regenStamina(h.stamina, HUNTER.maxStamina, dt, h.stamDelay);
+  h.stamina = regenStamina(h.stamina, h.maxStamina, dt, h.stamDelay);
+  if (h.sharpening > 0) {
+    h.sharpening -= dt;
+    if (Math.random() < 0.5) burst(h.x + 14, h.y - 6, '#ffe45e', 1, 60);
+    if (h.sharpening <= 0) { h.sharpness = SHARPNESS.max; floater(h.x, h.y - 36, 'Sharp!', '#7fd4ff'); sfx.upgrade(); }
+  }
   if (h.charging) h.charge = clamp(h.charge + dt / 0.9, 0, 1);
 
   const mv = moveVector();
@@ -497,7 +613,7 @@ function update(dt) {
     h.y = clamp(h.y + h.rollDy * sp * dt, 22, H - 22);
     if (h.rollT >= HUNTER.rollDuration) h.rollT = -1;
   } else {
-    const sp = HUNTER.speed * (inWeb ? 0.45 : 1) * (h.charging ? 0.4 : 1);
+    const sp = HUNTER.speed * (inWeb ? 0.45 : 1) * (h.charging ? 0.4 : 1) * (h.sharpening > 0 ? 0.22 : 1);
     h.x = clamp(h.x + mv.x * sp * dt, 22, W - 22);
     h.y = clamp(h.y + mv.y * sp * dt, 22, H - 22);
     if (Math.hypot(mv.x, mv.y) > 0.15) { h.angle = Math.atan2(mv.y, mv.x); h.walkT += dt; }
@@ -506,6 +622,7 @@ function update(dt) {
     hurtHunter(7);
 
   updateMonster(dt);
+  updateCompanion(dt);
 
   for (const t of telegraphs) t.t += dt;
   telegraphs = telegraphs.filter(t => t.t < t.dur);
@@ -527,7 +644,7 @@ function update(dt) {
   for (const ar of arrows) {
     ar.t += dt; ar.x += ar.vx * dt; ar.y += ar.vy * dt;
     if (!ar.dead && Math.hypot(ar.x - monster.x, ar.y - monster.y) < monster.def.radius + 6) {
-      ar.dead = true; hurtMonster(ar.dmg, ar.x, ar.y);
+      ar.dead = true; hurtMonster(ar.dmg, ar.x, ar.y); wearSharpness(ar.heavy);
     }
   }
   arrows = arrows.filter(a => !a.dead && a.t < 1.6 && a.x > -20 && a.x < W + 20 && a.y > -20 && a.y < H + 20);
@@ -552,26 +669,64 @@ function update(dt) {
   updateHud();
 }
 
-function onWin() {
-  const gained = scoreFor(huntIndex, huntTime, hunter.hp);
+function updateCompanion(dt) {
+  if (!companion || monster.hp <= 0) return;
+  const c = companion;
+  c.atkCd -= dt; c.healCd -= dt; c.pokeT = Math.max(0, c.pokeT - dt);
+  const dMon = Math.hypot(monster.x - hunter.x, monster.y - hunter.y);
+  let tx, ty;
+  if (dMon < 280 && c.atkCd < 0.7) { // dart in to poke
+    tx = monster.x; ty = monster.y + monster.def.radius * 0.5;
+  } else { // follow at hunter's heel
+    tx = hunter.x - Math.cos(hunter.angle) * 52 - 18;
+    ty = hunter.y - Math.sin(hunter.angle) * 52 + 22;
+  }
+  const dx = tx - c.x, dy = ty - c.y, dist = Math.hypot(dx, dy);
+  if (dist > 14) {
+    const sp = Math.min(300, 140 + dist * 1.6);
+    c.x = clamp(c.x + dx / dist * sp * dt, 20, W - 20);
+    c.y = clamp(c.y + dy / dist * sp * dt, 20, H - 20);
+    c.angle = Math.atan2(dy, dx); c.walkT += dt;
+  }
+  if (c.atkCd <= 0 && Math.hypot(monster.x - c.x, monster.y - c.y) < monster.def.radius + 30) {
+    c.atkCd = COMPANION.pokeCooldown; c.pokeT = 0.3;
+    hurtMonster(COMPANION.pokeDamage, monster.x, monster.y + monster.def.radius * 0.6, { part: false });
+    floater(c.x, c.y - 30, 'Miso pokes!', '#a8c686');
+  }
+  if (shouldCompanionHeal(hunter.hp, hunter.maxHp, c.healCd)) {
+    c.healCd = COMPANION.healCooldown;
+    hunter.hp = clamp(hunter.hp + COMPANION.healAmount, 0, hunter.maxHp);
+    floater(hunter.x, hunter.y - 40, `+${COMPANION.healAmount} HP (Miso)`, '#57cc5e');
+    burst(hunter.x, hunter.y, '#57cc5e', 12, 90); sfx.meow(); updateHud();
+  }
+}
+
+function onWin(captured = false) {
+  const bonus = captured ? captureBonus(huntIndex) : { score: 0, materials: 0 };
+  const gained = scoreFor(huntIndex, huntTime, hunter.hp) + bonus.score;
   runScore += gained;
   const loot = lootFor(monster.def.id);
+  for (const part of ['head', 'tail']) if (monster.parts?.[part].broken) {
+    loot.materials += PART_BONUS_MATERIALS[part];
+    loot.parts.push(`${monster.def.name} ${part === 'head' ? 'Head' : 'Tail'} Part`);
+  }
+  loot.materials += bonus.materials;
   save.materials += loot.materials;
   save.huntsCleared = Math.max(save.huntsCleared, huntIndex + 1);
   const nxt = nextHunt(huntIndex);
   if (nxt !== null) save.unlockedHunt = Math.max(save.unlockedHunt, nxt);
   save.bestScore = Math.max(save.bestScore, runScore);
-  persist(); sfx.win(); burst(monster.x, monster.y, '#ffd166', 42, 260);
+    captured ? sfx.capture() : sfx.win(); burst(monster.x, monster.y, captured ? '#57cc5e' : '#ffd166', 42, 260);
   if (isCampaignComplete(huntIndex + 1)) {
     mode = 'end';
     $('endTitle').textContent = 'Victory! All 4 hunts cleared';
-    $('endText').textContent = `Stormcoil carved: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
+    $('endText').textContent = `Stormcoil ${captured ? 'captured' : 'carved'}: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
       `Run score ${runScore} · Best ${save.bestScore}. You are the 8-bit legend of the arena.`;
     $('retryBtn').textContent = 'Hunt again';
     showOnly('end');
   } else {
     mode = 'loot';
-    $('lootTitle').textContent = `${monster.def.name} carved!`;
+    $('lootTitle').textContent = captured ? `${monster.def.name} captured!` : `${monster.def.name} carved!`;
     $('lootText').textContent = `Loot: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
       `Hunt score +${gained} · Run ${runScore}. Upgrade, swap weapon, then hunt ${MONSTERS[nxt].name}.`;
     $('nextBtn').textContent = `Next: ${MONSTERS[nxt].name}`;
@@ -678,10 +833,38 @@ function drawHunter() {
     ctx.restore();
   }
   ctx.restore();
+  if (h.sharpening > 0) { // whetstone progress
+    px(h.x - 26, h.y + 26, 52, 8, '#0a0c14');
+    px(h.x - 24, h.y + 28, 48 * (1 - h.sharpening / SHARPNESS.whetstoneDuration), 4, '#7fd4ff');
+  }
   if (h.charging) { // charge bar
     px(h.x - 26, h.y - 44, 52, 8, '#0a0c14');
     px(h.x - 24, h.y - 42, 48 * h.charge, 4, h.charge >= 1 ? '#ffe45e' : '#7fd4ff');
   }
+}
+
+function drawCompanion() {
+  if (!companion) return;
+  const c = companion, flip = Math.cos(c.angle) < 0 ? -1 : 1;
+  shadow(c.x, c.y, 13);
+  ctx.save(); ctx.translate(c.x, c.y); ctx.scale(flip, 1);
+  const bob = Math.sin(c.walkT * 14) * 1.6;
+  // tail
+  ctx.strokeStyle = '#e8a04c'; ctx.lineWidth = 5; ctx.beginPath();
+  ctx.moveTo(-12, 4); ctx.quadraticCurveTo(-24, -4 + Math.sin(huntTime * 6) * 4, -22, -16); ctx.stroke();
+  px(-9, 4 + bob, 6, 9, '#c97e33'); px(4, 4 - bob, 6, 9, '#c97e33');   // legs
+  px(-12, -8 + bob * 0.4, 24, 15, '#e8a04c');                            // body
+  px(-12, -8 + bob * 0.4, 24, 5, '#ef476f');                             // scarf
+  px(6, -22 + bob * 0.4, 17, 16, '#f2b266');                             // head
+  px(7, -30 + bob * 0.4, 6, 9, '#e8a04c'); px(17, -30 + bob * 0.4, 6, 9, '#e8a04c'); // ears
+  px(9, -27 + bob * 0.4, 3, 4, '#f7c8d8'); px(19, -27 + bob * 0.4, 3, 4, '#f7c8d8');
+  px(17, -15 + bob * 0.4, 4, 5, '#10131f');                              // eye
+  px(21, -9 + bob * 0.4, 4, 3, '#ef476f');                               // nose
+  ctx.save(); ctx.translate(14, 0); ctx.rotate(c.pokeT > 0 ? -0.9 + (0.3 - c.pokeT) * 4 : 0.6);
+  px(0, -2, 20, 4, '#cfd8e3'); px(18, -3, 7, 6, '#eef3f8'); ctx.restore(); // tiny poker
+  ctx.restore();
+  ctx.font = 'bold 11px ui-monospace, monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#a8c686'; ctx.fillText('MISO', c.x, c.y - 38);
 }
 
 function drawMonster() {
@@ -689,7 +872,9 @@ function drawMonster() {
   shadow(m.x, m.y, m.def.radius);
   ctx.save(); ctx.translate(m.x, m.y); ctx.scale(flip, 1);
   const flash = m.flash > 0, tele = m.state === 'telegraph';
-  const shakeX = tele ? Math.sin(huntTime * 46) * 2 : 0; ctx.translate(shakeX, 0);
+  const shakeX = tele ? Math.sin(huntTime * 46) * 2 : 0;
+  const droop = isLimping(m.hp, m.maxHp) ? Math.abs(Math.sin(huntTime * 2.4)) * 7 : 0;
+  ctx.translate(shakeX, droop);
   const C = (normal) => flash ? '#ffffff' : normal;
   if (id === 'bristleback') {
     px(-38, -22, 66, 40, C('#6b4a2f')); px(-38, -30, 50, 12, C('#4a3220')); // body + bristles
@@ -738,6 +923,25 @@ function drawMonster() {
     }
   }
   ctx.restore();
+  // broken-part markers, limp sweat, stun stars (screen space)
+  ctx.font = 'bold 13px ui-monospace, monospace'; ctx.textAlign = 'center';
+  if (m.parts?.head.broken) { ctx.fillStyle = '#ffe45e';
+    ctx.fillText('HEAD ✕', m.x + Math.cos(m.angle) * m.def.radius, m.y + Math.sin(m.angle) * m.def.radius - 14); }
+  if (m.parts?.tail.broken) { ctx.fillStyle = '#ffe45e';
+    ctx.fillText('TAIL ✕', m.x - Math.cos(m.angle) * m.def.radius, m.y - Math.sin(m.angle) * m.def.radius - 14); }
+  if (isLimping(m.hp, m.maxHp) && m.hp > 0) {
+    ctx.fillStyle = '#7fd4ff';
+    const drip = (huntTime * 30) % 22;
+    px(m.x + m.def.radius * 0.6, m.y - m.def.radius + drip, 5, 8, '#7fd4ff');
+    ctx.fillText('LIMPING — CAPTURE!', m.x, m.y - m.def.radius - 22);
+  }
+  if (m.state === 'stunned') {
+    ctx.fillStyle = '#ffe45e';
+    for (let i = 0; i < 3; i++) {
+      const a = huntTime * 4 + i * (Math.PI * 2 / 3);
+      ctx.fillText('★', m.x + Math.cos(a) * 30, m.y - m.def.radius - 16 + Math.sin(a) * 8);
+    }
+  }
 }
 
 function draw() {
@@ -746,7 +950,7 @@ function draw() {
   drawArena();
   if (monster) {
     drawTelegraphs();
-    drawMonster(); drawHunter();
+    drawMonster(); drawCompanion(); drawHunter();
     for (const ar of arrows) {
       ctx.save(); ctx.translate(ar.x, ar.y); ctx.rotate(Math.atan2(ar.vy, ar.vx));
       px(-12, -2, 24, 4, ar.charged ? '#ffe45e' : '#cfd8e3'); px(10, -4, 8, 8, '#eef3f8');
@@ -768,10 +972,19 @@ function draw() {
 // ---------- HUD / menus ----------
 function fmtTime(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
 function updateHud() {
-  const hp = hunter ? clamp(hunter.hp, 0, HUNTER.maxHp) : HUNTER.maxHp;
-  const st = hunter ? clamp(hunter.stamina, 0, HUNTER.maxStamina) : HUNTER.maxStamina;
-  $('hpFill').style.width = `${hp}%`; $('hpText').textContent = Math.ceil(hp);
-  $('stamFill').style.width = `${st}%`; $('stamText').textContent = Math.floor(st);
+  const maxHp = hunter?.maxHp ?? HUNTER.maxHp, maxSt = hunter?.maxStamina ?? HUNTER.maxStamina;
+  const hp = hunter ? clamp(hunter.hp, 0, maxHp) : maxHp;
+  const st = hunter ? clamp(hunter.stamina, 0, maxSt) : maxSt;
+  $('hpFill').style.width = `${hp / maxHp * 100}%`; $('hpText').textContent = Math.ceil(hp);
+  $('stamFill').style.width = `${st / maxSt * 100}%`; $('stamText').textContent = Math.floor(st);
+  const sharp = hunter?.sharpness ?? SHARPNESS.max;
+  $('sharpFill').style.width = `${sharp}%`;
+  $('sharpFill').style.background = sharp >= 60 ? '#7fd4ff' : sharp >= 30 ? '#ffd166' : '#ef476f';
+  $('sharpText').textContent = sharpnessTier(sharp);
+  const item = ITEM_DEFS[selectedItem];
+  const count = item.id === 'whetstone' ? '∞' : itemCount(item.id);
+  $('itemText').textContent = `${item.label} ×${count}`;
+  $('btnItem').textContent = `${item.short}×${count}`;
   if (monster) {
     $('monLbl').textContent = monster.def.name.slice(0, 4).toUpperCase();
     $('monFill').style.width = `${clamp(monster.hp / monster.maxHp * 100, 0, 100)}%`;
@@ -781,12 +994,12 @@ function updateHud() {
   $('scoreText').textContent = runScore;
   $('bestText').textContent = save.bestScore;
   $('matText').textContent = save.materials;
-  $('potText').textContent = hunter ? hunter.potions : HUNTER.potionsPerHunt;
   $('muteBtn').textContent = save.muted ? 'MUT' : 'SND';
 }
 function gearLine() {
   return `Blade: ${BLADES[save.bladeTier].name} · Bow: ${BOWS[save.bowTier].name} · ` +
-    `Armor: ${ARMORS[save.armorTier].name} · Materials: ${save.materials} · Best: ${save.bestScore}` +
+    `Armor: ${ARMORS[save.armorTier].name} · Element: ${save.elementType} (${ELEMENTS[save.elementTier].name}) · ` +
+    `Materials: ${save.materials} · Best: ${save.bestScore}` +
     (isCampaignComplete(save.huntsCleared) ? ' · Campaign cleared!' : '');
 }
 function refreshMenu() {
@@ -795,15 +1008,37 @@ function refreshMenu() {
   $('lootBlade').classList.toggle('sel', save.weaponType === 'blade');
   $('lootBow').classList.toggle('sel', save.weaponType === 'bow');
   $('gearText').textContent = gearLine();
+  renderMealButtons('mealRow'); renderMealButtons('lootMealRow');
+  renderElemButtons('elemRow'); renderElemButtons('lootElemRow');
   const row = $('huntRow'); row.innerHTML = '';
   MONSTERS.forEach((m, i) => {
     const b = document.createElement('button');
     b.className = 'hunt-btn' + (i === save.unlockedHunt ? ' primary' : '');
     b.disabled = i > save.unlockedHunt;
-    b.innerHTML = `${i + 1}. ${m.name}<small>${i > save.unlockedHunt ? 'Locked — clear the previous hunt' : m.title}</small>`;
+    b.innerHTML = `${i + 1}. ${m.name}<small>${i > save.unlockedHunt ? 'Locked — clear the previous hunt' : `${m.title} · Weak: ${m.weakness}`}</small>`;
     b.onclick = () => { runScore = 0; startHunt(i); };
     row.appendChild(b);
   });
+}
+function renderMealButtons(id) {
+  const row = $(id); if (!row) return; row.innerHTML = '';
+  for (const meal of MEALS) {
+    const b = document.createElement('button');
+    b.className = meal.id === selectedMeal ? 'sel' : '';
+    b.textContent = `${meal.name} (${meal.desc})`;
+    b.onclick = () => { selectedMeal = meal.id; refreshMenu(); if (mode === 'loot') refreshLoot(); };
+    row.appendChild(b);
+  }
+}
+function renderElemButtons(id) {
+  const row = $(id); if (!row) return; row.innerHTML = '';
+  for (const el of ELEMENT_TYPES) {
+    const b = document.createElement('button');
+    b.className = el === save.elementType ? 'sel' : '';
+    b.textContent = `${el} element`;
+    b.onclick = () => { save.elementType = el; persist(); refreshMenu(); if (mode === 'loot') refreshLoot(); };
+    row.appendChild(b);
+  }
 }
 function refreshLoot() {
   refreshMenu();
@@ -816,6 +1051,7 @@ function refreshLoot() {
   set('upBlade', 'blade', BLADES, save.bladeTier);
   set('upBow', 'bow', BOWS, save.bowTier);
   set('upArmor', 'armor', ARMORS, save.armorTier);
+  set('upElement', 'element', ELEMENTS, save.elementTier);
 }
 function doUpgrade(kind) {
   const next = applyUpgrade(save, kind);
@@ -832,6 +1068,7 @@ $('lootBow').onclick = () => { setWeapon('bow'); refreshLoot(); };
 $('upBlade').onclick = () => doUpgrade('blade');
 $('upBow').onclick = () => doUpgrade('bow');
 $('upArmor').onclick = () => doUpgrade('armor');
+$('upElement').onclick = () => doUpgrade('element');
 $('nextBtn').onclick = () => { const n = nextHunt(huntIndex); if (n !== null) startHunt(n); };
 $('lootMenuBtn').onclick = toMenu;
 $('endMenuBtn').onclick = toMenu;
@@ -842,7 +1079,6 @@ function togglePause() {
   else if (mode === 'pause') { mode = 'hunt'; showOnly(null); }
 }
 $('pauseBtn').onclick = togglePause;
-$('btnPause').onclick = togglePause;
 $('resumeBtn').onclick = togglePause;
 $('muteBtn').onclick = () => { save.muted = !save.muted; persist(); updateHud(); };
 
@@ -855,6 +1091,9 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'k') startCharge();
   else if (k === 'l' || k === ' ') roll();
   else if (k === 'h') potion();
+  else if (k === 'e') useItem();
+  else if (k === 'f') cycleItem();
+  else if (['1', '2', '3', '4'].includes(k)) { selectedItem = Number(k) - 1; updateHud(); }
   else if (k === 'q') swapWeapon();
   else if (k === 'p' || k === 'escape') togglePause();
 });
@@ -893,7 +1132,8 @@ function bindBtn(id, down, up) {
 bindBtn('btnAtk', () => attack(false));
 bindBtn('btnHvy', startCharge, releaseCharge);
 bindBtn('btnRoll', roll);
-bindBtn('btnPot', potion);
+bindBtn('btnItem', useItem);
+bindBtn('btnCycle', cycleItem);
 bindBtn('btnWpn', swapWeapon);
 
 // ---------- main loop ----------
@@ -905,10 +1145,15 @@ function frame(now) {
 }
 // idle backdrop behind the menu
 huntIndex = clamp(save.unlockedHunt, 0, MONSTERS.length - 1);
-hunter = { x: W/2, y: H - 110, angle: -Math.PI/2, hp: HUNTER.maxHp, stamina: HUNTER.maxStamina,
-  potions: HUNTER.potionsPerHunt, rollT: -1, hurtCd: 0, swingT: 0, charging: false, charge: 0, walkT: 0 };
+hunter = { x: W/2, y: H - 110, angle: -Math.PI/2, hp: HUNTER.maxHp, maxHp: HUNTER.maxHp,
+  stamina: HUNTER.maxStamina, maxStamina: HUNTER.maxStamina, attackMul: 1,
+  sharpness: SHARPNESS.max, sharpening: 0,
+  items: { potion: HUNTER.potionsPerHunt, flash: FLASH_BOMBS_PER_HUNT, capture: CAPTURE_KITS_PER_HUNT, whetstone: Infinity },
+  rollT: -1, hurtCd: 0, swingT: 0, charging: false, charge: 0, walkT: 0 };
+companion = { x: W/2 - 56, y: H - 84, angle: -Math.PI/2, atkCd: 1, healCd: 6, walkT: 0, pokeT: 0 };
 monster = { def: MONSTERS[huntIndex], x: W/2, y: 150, hp: MONSTERS[huntIndex].hp,
-  maxHp: MONSTERS[huntIndex].hp, state: 'stalk', angle: Math.PI/2, flash: 0, enraged: false };
+  maxHp: MONSTERS[huntIndex].hp, state: 'stalk', angle: Math.PI/2, flash: 0, enraged: false,
+  parts: { head: { hp: 1, broken: false }, tail: { hp: 1, broken: false } } };
 arrows = shots = telegraphs = zones = strikes = particles = floaters = [];
 refreshMenu(); updateHud();
 requestAnimationFrame(frame);
