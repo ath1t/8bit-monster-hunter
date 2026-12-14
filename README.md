@@ -71,6 +71,25 @@ materials on blade, bow, armor and element upgrades.
   spiribirds gathered and lifetime faints are new fields that default on
   old saves.
 
+## v0.6.1 — full view
+
+- **Edge-to-edge arena**: the 3D canvas fills the entire viewport
+  (`100vw` × `100dvh`) in phone portrait, phone landscape and desktop —
+  no letterbox, margins or page scroll. The HUD, village hub menu, touch
+  controls and footer are translucent overlays on top of the canvas and
+  never shrink it; safe-area insets keep them clear of the notch and home
+  indicator in both orientations.
+- **Fullscreen toggle**: the ⛶ button in the header (or `Shift`+`F`) uses
+  `requestFullscreen` where available. Honest iOS limitation: iPhone
+  Safari does not support element fullscreen, so there the button trims
+  the chrome and prompts you to use Share → Add to Home Screen and open
+  from the icon for true fullscreen (iPad Safari's webkit fullscreen is
+  used when present).
+- **Resize handling**: renderer + camera resize on window resize,
+  orientation change, `visualViewport` changes (mobile URL bar show/hide)
+  and fullscreen changes. Portrait phones get a wider camera FOV and a
+  pulled-back camera so the arena stays in frame.
+
 ## v0.5 — more levels, more character details, more world details
 
 - **8 hunts / 8 biomes**: the four new monsters above, each with its own
@@ -174,6 +193,7 @@ and an 8-tier element track (fire / ice / thunder, switchable for free).
 | Mount Sora / ride monster / slam | `G` | `MOUNT` |
 | Swap blade/bow | `Q` | `WPN` |
 | Pause | `P` / Esc | `II` (header) |
+| Fullscreen | `Shift`+`F` | `⛶` (header) |
 
 Stamina pays for attacks, rolls and charged shots, and refills after a short
 delay. Per quest you carry 3 potions, 2 flash bombs, 2 capture kits and a
@@ -256,6 +276,10 @@ writing (Node 24).
   framing, model proportions/animation, lighting and — most importantly —
   real-iPhone frame rate, simultaneous joystick+button multi-touch and
   WebAudio output still need a real-device check. Balance is a first pass.
+  The v0.6.1 full-view layout (edge-to-edge canvas, overlay HUD/menu,
+  fullscreen toggle, portrait camera pull-back) is verified by code
+  inspection, syntax checks and local serving only — portrait/landscape
+  framing and the iOS fullscreen fallback still need Thio's iPhone check.
 
 ## Roadmap
 
@@ -265,6 +289,7 @@ writing (Node 24).
 - [x] v0.4 — realistic 3D update: Three.js third-person arena, articulated models, shadows/fog/particles, modern UI (CDN + WebGL required)
 - [x] v0.5 — 8 hunts / 8 biomes (Frosthorn, Mirejaw, Duneveil, Ashlord elder-dragon boss), character customization + hunter record, per-biome props/ambient particles, 8-tier gear
 - [x] v0.6 — Aokaze Village hub (Quest Board/Canteen/Smithy/Buddy Plaza/Record), wirebug silkbind + wirefall, rideable dog buddy Sora, spiribirds, monster riding, Village/Hub quests with 3-faint limit + timer + rewards breakdown, item wheel + minimap
+- [x] v0.6.1 — full view: edge-to-edge canvas, overlay HUD/hub/touch, safe-area insets, fullscreen toggle with iOS fallback, orientation/visualViewport resize, portrait camera pull-back
 - [ ] v0.7 — balance pass from playtesting; weapon/armor crafting tree view
 - [ ] v0.8 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
 - [ ] Later — co-op hunt, daily hunt modifier, leaderboard
