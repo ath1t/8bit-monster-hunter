@@ -25,6 +25,7 @@ import {
   isSettingsCategory, nextSettingsCategory, QUALITY_PRESETS, qualityPreset,
   nextQuality, fovFactor,
   joystickVector, cooldownFraction, SKILL_ARC, arcLayout, QUICK_SLOTS,
+  isPortraitViewport, isPortraitGate, showLandscapeHint, hudVisibility, controlOpacity,
 } from '../game-logic.js';
 
 let passed = 0;
@@ -564,6 +565,58 @@ test('v0.9 skill arc layout arcs up/left of attack, quick slots', () => {
   assert.deepEqual(arcLayout(0), []);
   assert.equal(arcLayout(1)[0].angleDeg, 130); // single = mid-arc
   assert.deepEqual(QUICK_SLOTS, ['potion', 'flash', 'capture']);
+});
+
+
+test('v0.9.1 portrait gate only for active quest on portrait touch/narrow', () => {
+  const phone = { width: 393, height: 852, uiState: 'playing', mode: 'hunt', coarsePointer: true };
+  assert.equal(isPortraitViewport(393, 852), true);
+  assert.equal(isPortraitViewport(852, 393), false);
+  assert.equal(isPortraitGate(phone), true); // portrait phone quest = gated/paused
+  assert.equal(isPortraitGate({ ...phone, width: 852, height: 393 }), false); // landscape plays
+  for (const uiState of ['title', 'village', 'paused', 'settings', 'howto', 'loot', 'end'])
+    assert.equal(isPortraitGate({ ...phone, uiState }), false, `${uiState} usable in portrait`);
+  assert.equal(isPortraitGate({ ...phone, mode: 'pause' }), false);
+  assert.equal(isPortraitGate({ width: 500, height: 900, uiState: 'playing', mode: 'hunt' }), true); // narrow window
+  assert.equal(isPortraitGate({ width: 900, height: 1200, uiState: 'playing', mode: 'hunt', coarsePointer: false }), false); // wide desktop
+  assert.equal(isPortraitGate({ width: 820, height: 1180, uiState: 'playing', mode: 'hunt', coarsePointer: true }), true); // portrait tablet
+  assert.equal(isPortraitGate(), false); assert.equal(isPortraitGate(null), false);
+  assert.equal(showLandscapeHint({ width: 393, height: 852, uiState: 'village', coarsePointer: true }), true);
+  assert.equal(showLandscapeHint({ width: 852, height: 393, uiState: 'village', coarsePointer: true }), false);
+  assert.equal(showLandscapeHint({ ...phone }), false); // playing gets gate, not hint
+});
+test('v0.9.1 clean HUD visibility: no score/materials/meta, settings still win', () => {
+  const v = hudVisibility('playing', { hud: true, minimap: true, monsterBar: true });
+  assert.equal(v.controls, true); assert.equal(v.bars, true);
+  assert.equal(v.minimap, true); assert.equal(v.timer, true);
+  assert.equal(v.score, false); assert.equal(v.materials, false);
+  assert.equal(v.title, false); assert.equal(v.meta, false); assert.equal(v.footer, false);
+  assert.equal(v.buffRow, false); assert.equal(v.partRow, false);
+  assert.deepEqual(v.nameplates, { hunter: true, monster: true, buddies: false });
+  const noMap = hudVisibility('playing', { hud: true, minimap: false, monsterBar: false });
+  assert.equal(noMap.minimap, false); assert.equal(noMap.nameplates.monster, false);
+  assert.equal(noMap.nameplates.hunter, true); assert.equal(noMap.bars, true);
+  const off = hudVisibility('playing', { hud: false, minimap: true, monsterBar: true });
+  assert.equal(off.controls, true); // controls stay, HUD goes
+  assert.equal(off.bars, false); assert.equal(off.minimap, false); assert.equal(off.timer, false);
+  assert.deepEqual(off.nameplates, { hunter: false, monster: false, buddies: false });
+  for (const st of ['title', 'village', 'paused', 'settings', 'loot', 'end']) {
+    const x = hudVisibility(st, { hud: true, minimap: true, monsterBar: true });
+    assert.equal(x.controls, false, st); assert.equal(x.bars, false, st);
+    assert.equal(x.score, false, st); assert.equal(x.nameplates.hunter, false, st);
+  }
+});
+test('v0.9.1 controls fade when idle, brighten on touch, respect user opacity', () => {
+  assert.equal(controlOpacity({ idleFor: 0, base: 0.9 }), 0.9);
+  assert.equal(controlOpacity({ idleFor: 2.5, base: 0.9 }), 0.9);
+  assert.equal(controlOpacity({ idleFor: 99, base: 0.9, active: true }), 0.9);
+  assert.ok(Math.abs(controlOpacity({ idleFor: 99, base: 0.9 }) - 0.32) < 1e-9);
+  const mid = controlOpacity({ idleFor: 3.5, base: 0.9 });
+  assert.ok(mid < 0.9 && mid > 0.32);
+  assert.equal(controlOpacity({ idleFor: 99, base: 0.4 }), 0.32); // floor below base
+  assert.ok(controlOpacity({ idleFor: 99, base: 0.2 }) <= 0.2); // never above user setting
+  assert.equal(controlOpacity({ idleFor: 0, base: 5 }), 1); // clamped
+  assert.equal(controlOpacity(), 0.9);
 });
 
 
