@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>8-Bit Monster Hunter</title>
+<meta name="description" content="Original 8-bit top-down arena monster hunter. Four hunts, blade or bow, dodge rolls, loot and upgrades.">
+<style>
+  :root{
+    --bg:#10131f; --panel:#1a1f33; --panel2:#232a45; --ink:#f4f1de; --muted:#b8bdd6;
+    --accent:#ffd166; --hp:#57cc5e; --stam:#ffd166; --danger:#ef476f; --line:#3a4266;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    overscroll-behavior:none}
+  body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  header{width:min(980px,100%);padding:8px 12px 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  h1{font-size:clamp(16px,3.4vw,24px);margin:0;letter-spacing:1px;text-transform:uppercase}
+  h1 .bit{color:var(--accent)}
+  .hud{flex:1;min-width:220px}
+  .bar-row{display:flex;align-items:center;gap:6px;margin:2px 0;font-size:11px}
+  .bar-row .lbl{width:34px;color:var(--muted)}
+  .bar{flex:1;height:12px;background:#0a0c14;border:2px solid var(--line);image-rendering:pixelated}
+  .bar>i{display:block;height:100%;width:100%;transition:width .12s steps(6)}
+  #hpFill{background:var(--hp)} #stamFill{background:var(--stam)} #monFill{background:var(--danger)}
+  .meta{font-size:12px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
+  .meta b{color:var(--ink)}
+  button{font:inherit;color:var(--ink);background:var(--panel2);border:2px solid var(--line);
+    padding:10px 14px;min-height:44px;cursor:pointer;text-transform:uppercase;letter-spacing:.5px}
+  button:hover,button:focus-visible{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);color:#1a1405;border-color:#ffe3a3;font-weight:700}
+  button.sel{border-color:var(--accent);color:var(--accent)}
+  .icon-btn{min-width:44px;padding:8px}
+  main{width:min(980px,100%);padding:4px 12px}
+  #stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border:3px solid var(--line);
+    touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+  canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:12px;text-align:center;padding:16px;background:rgba(10,12,24,.86);overflow-y:auto}
+  .overlay[hidden]{display:none}
+  .overlay h2{margin:0;font-size:clamp(20px,5vw,36px);text-transform:uppercase;letter-spacing:2px}
+  .overlay p{margin:0;color:var(--muted);max-width:560px;line-height:1.5;font-size:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .hunt-btn{min-width:118px}
+  .hunt-btn small{display:block;color:var(--muted);text-transform:none;margin-top:3px}
+  #banner{position:absolute;top:12%;left:0;right:0;text-align:center;pointer-events:none;
+    font-size:clamp(18px,4.5vw,34px);text-transform:uppercase;letter-spacing:3px;
+    text-shadow:3px 3px 0 #000;color:var(--accent)}
+  #banner small{display:block;font-size:clamp(11px,2.4vw,15px);color:var(--ink);letter-spacing:1px}
+  /* Touch controls */
+  #touch{width:min(980px,100%);padding:8px 12px calc(10px + env(safe-area-inset-bottom));
+    display:flex;justify-content:space-between;align-items:flex-end;gap:12px;touch-action:none}
+  #stick{width:128px;height:128px;border:3px solid var(--line);border-radius:50%;position:relative;
+    background:rgba(35,42,69,.55);touch-action:none;flex:none}
+  #nub{width:54px;height:54px;border-radius:50%;background:var(--panel2);border:3px solid var(--accent);
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+  .btns{display:grid;grid-template-columns:repeat(3,64px);gap:8px}
+  .btns button{width:64px;height:64px;border-radius:50%;padding:0;font-size:13px;font-weight:700;touch-action:none}
+  .btns button:active,.btns button.held{background:var(--accent);color:#1a1405}
+  footer{width:min(980px,100%);padding:0 12px 14px;color:var(--muted);font-size:12.5px;line-height:1.6}
+  footer b{color:var(--ink)}
+  @media (min-width:820px) and (hover:hover){ #touch{display:none} }
+  @media (prefers-reduced-motion:reduce){ .bar>i{transition:none} }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="bit">8-Bit</span> Monster Hunter</h1>
+  <div class="hud" aria-label="Health and stamina">
+    <div class="bar-row"><span class="lbl">HP</span><div class="bar"><i id="hpFill"></i></div><span id="hpText">100</span></div>
+    <div class="bar-row"><span class="lbl">STAM</span><div class="bar"><i id="stamFill"></i></div><span id="stamText">100</span></div>
+    <div class="bar-row"><span class="lbl" id="monLbl">FOE</span><div class="bar"><i id="monFill"></i></div><span id="monText">—</span></div>
+  </div>
+  <div class="meta">
+    <span>Time <b id="timeText">0:00</b></span>
+    <span>Score <b id="scoreText">0</b></span>
+    <span>Best <b id="bestText">0</b></span>
+    <span>Materials <b id="matText">0</b></span>
+    <span>Potion <b id="potText">3</b></span>
+  </div>
+  <button class="icon-btn" id="pauseBtn" aria-label="Pause">II</button>
+  <button class="icon-btn" id="muteBtn" aria-label="Mute sound">SND</button>
+</header>
+
+<main>
+  <div id="stage">
+    <canvas id="game" width="960" height="540" aria-label="Game arena"></canvas>
+    <div id="banner" hidden></div>
+
+    <section class="overlay" id="menu">
+      <h2>Choose your hunt</h2>
+      <p>Four monsters. Blade up close, or bow from range. Dodge through red telegraphs,
+         carve loot, upgrade gear. Clear all four hunts to win.</p>
+      <div class="row" role="group" aria-label="Weapon">
+        <button id="wpnBlade">Blade</button>
+        <button id="wpnBow">Bow</button>
+      </div>
+      <p id="gearText" style="font-size:12.5px"></p>
+      <div class="row" id="huntRow"></div>
+      <p style="font-size:12.5px">WASD/arrows move · J attack · K heavy (hold with bow to charge) ·
+         L roll · H potion · Q swap weapon · P pause</p>
+    </section>
+
+    <section class="overlay" id="loot" hidden>
+      <h2 id="lootTitle">Hunt cleared!</h2>
+      <p id="lootText"></p>
+      <div class="row" role="group" aria-label="Weapon">
+        <button id="lootBlade">Blade</button>
+        <button id="lootBow">Bow</button>
+      </div>
+      <div class="row">
+        <button id="upBlade"></button>
+        <button id="upBow"></button>
+        <button id="upArmor"></button>
+      </div>
+      <div class="row">
+        <button class="primary" id="nextBtn">Next hunt</button>
+        <button id="lootMenuBtn">Menu</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="end" hidden>
+      <h2 id="endTitle">Victory!</h2>
+      <p id="endText"></p>
+      <div class="row">
+        <button class="primary" id="retryBtn">Hunt again</button>
+        <button id="endMenuBtn">Menu</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="pause" hidden>
+      <h2>Paused</h2>
+      <div class="row">
+        <button class="primary" id="resumeBtn">Resume</button>
+        <button id="pauseMenuBtn">Menu</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div id="touch" aria-label="Touch controls">
+  <div id="stick" aria-label="Move joystick"><div id="nub"></div></div>
+  <div class="btns">
+    <button id="btnWpn" aria-label="Swap weapon">WPN</button>
+    <button id="btnPot" aria-label="Potion">POT</button>
+    <button id="btnRoll" aria-label="Dodge roll">ROLL</button>
+    <button id="btnHvy" aria-label="Heavy attack, hold to charge bow">HVY</button>
+    <button id="btnAtk" aria-label="Attack">ATK</button>
+    <button id="btnPause" aria-label="Pause">II</button>
+  </div>
+</div>
+
+<footer>
+  <b>Controls:</b> WASD / arrows move · <b>J</b> attack · <b>K</b> heavy (with the bow, hold K / HVY to charge, release to loose) ·
+  <b>L</b> dodge roll (i-frames) · <b>H</b> potion · <b>Q</b> swap blade/bow · <b>P</b> pause.
+  Touch: left joystick + ATK / HVY / ROLL / POT. Progress saves in this browser (localStorage).
+</footer>
+
+<script type="module">
+import {
+  MONSTERS, BLADES, BOWS, ARMORS, HUNTER, clamp, calcDamage, monsterDamage,
+  spendStamina, regenStamina, isInvulnerable, usePotion, lootFor, upgradeCost,
+  canAfford, applyUpgrade, scoreFor, checkOutcome, isEnraged, inSwingArc,
+  defaultSave, mergeSave, lightningDamage, nextHunt, isCampaignComplete, arrowSpeed,
+} from './game-logic.js';
+
+const W = 960, H = 540;
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const $ = (id) => document.getElementById(id);
+const SAVE_KEY = '8bit-monster-hunter-save-v1';
+
+let save = loadSave();
+function loadSave() {
+  try { return mergeSave(JSON.parse(localStorage.getItem(SAVE_KEY))); }
+  catch { return defaultSave(); }
+}
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
+
+// ---------- audio (chiptune bleeps, no assets) ----------
+let audioCtx = null;
+function beep(freq, dur = 0.09, type = 'square', vol = 0.05, slide = 0) {
+  if (save.muted) return;
+  try {
+    audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch {}
+}
+const sfx = {
+  swing: () => beep(520, .07, 'square', .03, -260),
+  shoot: () => beep(880, .08, 'square', .04, -420),
+  charged: () => beep(1180, .16, 'sawtooth', .05, -500),
+  hit: () => beep(180, .1, 'square', .06, -80),
+  hurt: () => beep(140, .18, 'sawtooth', .07, -70),
+  roll: () => beep(320, .1, 'triangle', .04, 160),
+  potion: () => { beep(660, .1, 'triangle', .05); setTimeout(() => beep(990, .14, 'triangle', .05), 90); },
+  roar: () => beep(90, .5, 'sawtooth', .09, 60),
+  zap: () => beep(1500, .14, 'sawtooth', .06, -1200),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .16, 'square', .05), i * 120)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => setTimeout(() => beep(f, .2, 'triangle', .06), i * 150)),
+  upgrade: () => { beep(784, .1, 'square', .05); setTimeout(() => beep(1175, .16, 'square', .05), 90); },
+};
+
+// ---------- game state ----------
+const ARENAS = [
+  { ground:'#2d4a22', dark:'#24401c', prop:'#3f6b2f', accent:'#7fae4c' },
+  { ground:'#26331f', dark:'#1d2918', prop:'#4a5d3a', accent:'#a8c686' },
+  { ground:'#3d2b26', dark:'#32221e', prop:'#5c4038', accent:'#e07a3f' },
+  { ground:'#232a3d', dark:'#1b2133', prop:'#39466b', accent:'#7fd4ff' },
+];
+let mode = 'menu'; // menu | hunt | loot | end | pause
+let huntIndex = 0, runScore = 0, huntTime = 0, shake = 0, bannerT = 0;
+let hunter, monster, arrows, shots, telegraphs, zones, strikes, particles, floaters;
+const keys = new Set();
+const joy = { x: 0, y: 0, id: null };
+
+function weaponTier() { return save.weaponType === 'bow' ? save.bowTier : save.bladeTier; }
+function weaponName() { return (save.weaponType === 'bow' ? BOWS : BLADES)[weaponTier()].name; }
+
+function startHunt(i) {
+  huntIndex = i; huntTime = 0; shake = 0;
+  const def = MONSTERS[i];
+  hunter = { x: W/2, y: H - 110, vx: 0, vy: 0, angle: -Math.PI/2, hp: HUNTER.maxHp,
+    stamina: HUNTER.maxStamina, stamDelay: 0, potions: HUNTER.potionsPerHunt,
+    rollT: -1, rollDx: 0, rollDy: -1, atkCd: 0, hurtCd: 0, swingT: 0, swingHeavy: false,
+    charging: false, charge: 0, walkT: 0 };
+  monster = { def, x: W/2, y: 150, vx: 0, vy: 0, hp: def.hp, maxHp: def.hp,
+    state: 'stalk', t: 0, cd: 1.6, angle: Math.PI/2, flash: 0, enraged: false,
+    tx: 0, ty: 0, seed: Math.random() * 10 };
+  arrows = []; shots = []; telegraphs = []; zones = []; strikes = []; particles = []; floaters = [];
+  mode = 'hunt'; showOnly(null);
+  banner(`${def.name}`, `${def.title} — Hunt ${i + 1} of ${MONSTERS.length}`);
+  sfx.roar(); updateHud();
+}
+
+function banner(main, sub) {
+  const b = $('banner'); b.innerHTML = `${main}<small>${sub}</small>`;
+  b.hidden = false; bannerT = 2.2;
+}
+function showOnly(id) {
+  for (const o of ['menu', 'loot', 'end', 'pause']) $(o).hidden = o !== id;
+  if (id === 'menu') refreshMenu();
+}
+function toMenu() { mode = 'menu'; showOnly('menu'); updateHud(); }
+
+// ---------- combat helpers ----------
+function floater(x, y, text, color = '#ffd166') { floaters.push({ x, y, text, color, t: 0 }); }
+function burst(x, y, color, n = 10, speed = 130) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random());
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: .45, color }); }
+}
+function hurtHunter(raw, kx = 0, ky = 0) {
+  if (mode !== 'hunt' || hunter.hurtCd > 0) return;
+  if (isInvulnerable(hunter.rollT)) { floater(hunter.x, hunter.y - 30, 'DODGED!', '#7fd4ff'); return; }
+  const dmg = monsterDamage(raw, save.armorTier);
+  hunter.hp -= dmg; hunter.hurtCd = 0.85; hunter.charging = false; hunter.charge = 0;
+  hunter.x = clamp(hunter.x + kx, 24, W - 24); hunter.y = clamp(hunter.y + ky, 24, H - 24);
+  shake = Math.max(shake, 6); burst(hunter.x, hunter.y, '#ef476f', 12); floater(hunter.x, hunter.y - 30, `-${dmg}`, '#ef476f');
+  sfx.hurt(); updateHud();
+}
+function hurtMonster(dmg, x, y) {
+  monster.hp -= dmg; monster.flash = 0.12;
+  burst(x, y, '#ffd166', 8); floater(x, y - 24, `${dmg}`); sfx.hit();
+  if (monster.def.enrages && !monster.enraged && isEnraged(monster.hp, monster.maxHp)) {
+    monster.enraged = true; banner('ENRAGED!', `${monster.def.name} fights faster and hits harder`);
+    sfx.roar(); shake = Math.max(shake, 8);
+  }
+  updateHud();
+}
+function trySpend(cost) {
+  const r = spendStamina(hunter.stamina, cost);
+  if (r.ok) { hunter.stamina = r.stamina; hunter.stamDelay = 0.55; }
+  return r.ok;
+}
+function aimAngle() { // gentle aim assist toward the monster
+  const toMon = Math.atan2(monster.y - hunter.y, monster.x - hunter.x);
+  let d = toMon - hunter.angle;
+  while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+  return Math.abs(d) < 0.65 ? toMon : hunter.angle;
+}
+function attack(heavy, charge = 0) {
+  if (mode !== 'hunt' || hunter.atkCd > 0 || hunter.rollT >= 0) return;
+  const isBow = save.weaponType === 'bow';
+  const cost = isBow ? (heavy ? HUNTER.bowChargeStamina : HUNTER.bowShotStamina)
+                     : (heavy ? HUNTER.heavyStamina : HUNTER.lightStamina);
+  if (!trySpend(cost)) { floater(hunter.x, hunter.y - 30, 'NO STAMINA', '#b8bdd6'); return; }
+  hunter.atkCd = isBow ? (heavy ? 0.55 : 0.34) : (heavy ? 0.62 : 0.36);
+  hunter.swingT = 0.22; hunter.swingHeavy = heavy;
+  const dmg = calcDamage(save.weaponType, weaponTier(), heavy, charge);
+  if (isBow) {
+    const a = aimAngle(), sp = arrowSpeed(heavy ? charge : 0);
+    arrows.push({ x: hunter.x + Math.cos(a) * 20, y: hunter.y + Math.sin(a) * 20,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, t: 0, charged: heavy && charge > 0.5 });
+    heavy && charge > 0.5 ? sfx.charged() : sfx.shoot();
+  } else {
+    sfx.swing();
+    const range = 92 + monster.def.radius;
+    if (inSwingArc({ x: hunter.x, y: hunter.y, angle: aimAngle() }, monster, range, heavy ? 2.0 : 2.4))
+      hurtMonster(dmg, monster.x, monster.y);
+  }
+  updateHud();
+}
+function startCharge() {
+  if (mode !== 'hunt' || save.weaponType !== 'bow') { attack(true); return; }
+  if (hunter.atkCd <= 0 && hunter.rollT < 0) { hunter.charging = true; hunter.charge = 0; }
+}
+function releaseCharge() {
+  if (!hunter?.charging) return;
+  const c = hunter.charge; hunter.charging = false; hunter.charge = 0;
+  attack(true, c);
+}
+function roll() {
+  if (mode !== 'hunt' || hunter.rollT >= 0 || hunter.charging) return;
+  if (!trySpend(HUNTER.rollStamina)) { floater(hunter.x, hunter.y - 30, 'NO STAMINA', '#b8bdd6'); return; }
+  const mv = moveVector();
+  const len = Math.hypot(mv.x, mv.y);
+  hunter.rollDx = len > 0.1 ? mv.x / len : Math.cos(hunter.angle);
+  hunter.rollDy = len > 0.1 ? mv.y / len : Math.sin(hunter.angle);
+  hunter.rollT = 0; sfx.roll();
+}
+function potion() {
+  if (mode !== 'hunt') return;
+  const r = usePotion(hunter.hp, HUNTER.maxHp, hunter.potions);
+  if (!r.ok) return;
+  hunter.hp = r.hp; hunter.potions = r.potions;
+  floater(hunter.x, hunter.y - 30, '+40 HP', '#57cc5e'); burst(hunter.x, hunter.y, '#57cc5e', 10, 80);
+  sfx.potion(); updateHud();
+}
+function swapWeapon() {
+  save.weaponType = save.weaponType === 'bow' ? 'blade' : 'bow';
+  persist(); floater(hunter ? hunter.x : W/2, hunter ? hunter.y - 34 : 60, weaponName(), '#7fd4ff');
+  refreshMenu(); updateHud();
+}
+function moveVector() {
+  let x = joy.x, y = joy.y;
+  if (keys.has('a') || keys.has('arrowleft')) x -= 1;
+  if (keys.has('d') || keys.has('arrowright')) x += 1;
+  if (keys.has('w') || keys.has('arrowup')) y -= 1;
+  if (keys.has('s') || keys.has('arrowdown')) y += 1;
+  const len = Math.hypot(x, y);
+  return len > 1 ? { x: x / len, y: y / len } : { x, y };
+}
+
+// ---------- monster AI ----------
+function telegraph(kind, opts) { telegraphs.push({ kind, t: 0, ...opts }); }
+function distToHunter() { return Math.hypot(hunter.x - monster.x, hunter.y - monster.y); }
+function angleToHunter() { return Math.atan2(hunter.y - monster.y, hunter.x - monster.x); }
+function moveMonsterToward(tx, ty, speed, dt) {
+  const a = Math.atan2(ty - monster.y, tx - monster.x);
+  monster.x = clamp(monster.x + Math.cos(a) * speed * dt, 40, W - 40);
+  monster.y = clamp(monster.y + Math.sin(a) * speed * dt, 40, H - 40);
+  monster.angle = a;
+}
+function fireShot(angle, speed, dmg, color, radius = 9, kind = 'shot') {
+  shots.push({ x: monster.x, y: monster.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, dmg, color, radius, kind, t: 0 });
+}
+function summonLightning(count, dmg) {
+  for (let i = 0; i < count; i++) {
+    const spread = i === 0 ? 0 : 70 + Math.random() * 90;
+    const a = Math.random() * Math.PI * 2;
+    strikes.push({ x: clamp(hunter.x + Math.cos(a) * spread, 40, W - 40),
+      y: clamp(hunter.y + Math.sin(a) * spread, 40, H - 40),
+      r: 58, t: 0, dur: monster.enraged ? 0.75 : 0.95, dmg, struck: false });
+  }
+  sfx.zap();
+}
+
+function updateMonster(dt) {
+  const m = monster, def = m.def;
+  const speedMul = m.enraged ? 1.35 : 1;
+  const dmgMul = m.enraged ? 1.25 : 1;
+  m.t += dt; m.flash = Math.max(0, m.flash - dt);
+  const d = distToHunter();
+
+  if (m.state === 'stalk') {
+    m.cd -= dt;
+    if (def.id === 'venomloom') { // keep range, strafe
+      const want = 260, a = angleToHunter() + Math.PI / 2;
+      const radial = d < want - 30 ? -1 : d > want + 30 ? 1 : 0;
+      m.x = clamp(m.x + (Math.cos(angleToHunter()) * radial + Math.cos(a) * 0.7) * def.speed * dt, 40, W - 40);
+      m.y = clamp(m.y + (Math.sin(angleToHunter()) * radial + Math.sin(a) * 0.7) * def.speed * dt, 40, H - 40);
+      m.angle = angleToHunter();
+    } else if (def.id === 'stormcoil') { // slither: sine sway toward hunter
+      const a = angleToHunter() + Math.sin(huntTime * 3.2 + m.seed) * 0.55;
+      m.x = clamp(m.x + Math.cos(a) * def.speed * speedMul * dt, 40, W - 40);
+      m.y = clamp(m.y + Math.sin(a) * def.speed * speedMul * dt, 40, H - 40);
+      m.angle = angleToHunter();
+    } else if (d > def.radius + 46) {
+      moveMonsterToward(hunter.x, hunter.y, def.speed * speedMul, dt);
+    } else m.angle = angleToHunter();
+
+    if (m.cd <= 0) chooseAttack(dmgMul);
+  } else if (m.state === 'telegraph') {
+    if (m.t >= m.teleDur) executeAttack(dmgMul);
+  } else if (m.state === 'charge' || m.state === 'dash' || m.state === 'lunge') {
+    const sp = m.state === 'charge' ? 520 : m.state === 'dash' ? 620 : 460;
+    m.x = clamp(m.x + Math.cos(m.angle) * sp * dt, 36, W - 36);
+    m.y = clamp(m.y + Math.sin(m.angle) * sp * dt, 36, H - 36);
+    burst(m.x, m.y, ARENAS[huntIndex].accent, 1, 40);
+    if (d < def.radius + HUNTER.radius + 6)
+      hurtHunter(Math.round((m.state === 'charge' ? 20 : 22) * dmgMul), Math.cos(m.angle) * 46, Math.sin(m.angle) * 46);
+    if (m.t >= m.moveDur) { m.state = 'recover'; m.t = 0; m.recoverDur = m.state === 'charge' ? 1.1 : 0.7; }
+  } else if (m.state === 'recover') {
+    if (m.t >= (m.recoverDur ?? 0.8)) { m.state = 'stalk'; m.t = 0; m.cd = (m.enraged ? 0.9 : 1.5) + Math.random() * 0.7; }
+  }
+
+  // contact damage
+  if (d < def.radius + HUNTER.radius - 4 && m.state === 'stalk')
+    hurtHunter(Math.round(def.contactDamage * dmgMul), (hunter.x - m.x) * 0.4, (hunter.y - m.y) * 0.4);
+}
+
+function beginTelegraph(attackKind, dur, draw) {
+  monster.state = 'telegraph'; monster.t = 0; monster.teleDur = dur;
+  monster.pending = attackKind; telegraph(draw.kind, { ...draw, dur });
+  beep(220, .12, 'square', .04);
+}
+function chooseAttack(dmgMul) {
+  const m = monster, id = m.def.id, d = distToHunter(), a = angleToHunter();
+  const pick = Math.random();
+  if (id === 'bristleback') {
+    m.angle = a;
+    beginTelegraph('charge', 0.8, { kind: 'line', x: m.x, y: m.y, angle: a, len: 560, width: 64 });
+  } else if (id === 'venomloom') {
+    if (pick < 0.45) beginTelegraph('venom', 0.7, { kind: 'circle', x: hunter.x, y: hunter.y, r: 62 });
+    else if (pick < 0.75) beginTelegraph('web', 0.6, { kind: 'circle', x: hunter.x, y: hunter.y, r: 84 });
+    else { m.angle = a; beginTelegraph('lunge', 0.65, { kind: 'line', x: m.x, y: m.y, angle: a, len: 380, width: 56 }); }
+  } else if (id === 'cindermaw') {
+    if (d < 170 && pick < 0.55) { m.angle = a; beginTelegraph('bite', 0.6, { kind: 'cone', x: m.x, y: m.y, angle: a, r: 150, arc: 1.5 }); }
+    else if (pick < 0.85) beginTelegraph('fireballs', 0.7, { kind: 'circle', x: m.x, y: m.y, r: 70 });
+    else beginTelegraph('tailsweep', 0.75, { kind: 'ring', x: m.x, y: m.y, r: 165, inner: 60 });
+  } else { // stormcoil
+    if (pick < 0.4) beginTelegraph('lightning', 0.55, { kind: 'circle', x: m.x, y: m.y, r: 76 });
+    else if (pick < 0.75) { m.angle = a; beginTelegraph('dash', 0.7, { kind: 'line', x: m.x, y: m.y, angle: a, len: 600, width: 60 }); }
+    else beginTelegraph('orbs', 0.65, { kind: 'circle', x: m.x, y: m.y, r: 70 });
+  }
+}
+function executeAttack(dmgMul) {
+  const m = monster, kind = m.pending, a = angleToHunter(), d = distToHunter();
+  m.state = 'recover'; m.t = 0; m.recoverDur = 0.8;
+  if (kind === 'charge') { m.state = 'charge'; m.moveDur = 0.85; sfx.roar(); }
+  else if (kind === 'lunge') { m.state = 'lunge'; m.moveDur = 0.55; }
+  else if (kind === 'dash') { m.state = 'dash'; m.moveDur = 0.7; sfx.zap(); }
+  else if (kind === 'venom') {
+    const tx = telegraphs.at(-1)?.x ?? hunter.x, ty = telegraphs.at(-1)?.y ?? hunter.y;
+    zones.push({ x: tx, y: ty, r: 62, t: 0, dur: 2.2, kind: 'venom' });
+    if (Math.hypot(hunter.x - tx, hunter.y - ty) <= 62) hurtHunter(18);
+    burst(tx, ty, '#8ee63f', 16, 160);
+  } else if (kind === 'web') {
+    zones.push({ x: hunter.x, y: hunter.y, r: 84, t: 0, dur: 4.5, kind: 'web' });
+  } else if (kind === 'bite') {
+    if (d <= 150 && Math.abs(normAngle(a - m.angle)) <= 0.75)
+      hurtHunter(Math.round(24 * dmgMul), Math.cos(a) * 40, Math.sin(a) * 40);
+    burst(m.x + Math.cos(m.angle) * 70, m.y + Math.sin(m.angle) * 70, '#e07a3f', 14, 170);
+  } else if (kind === 'fireballs') {
+    const n = m.enraged ? 5 : 3;
+    for (let i = 0; i < n; i++) fireShot(a + (i - (n - 1) / 2) * 0.22, 300, Math.round(18 * dmgMul), '#ff8c42', 11, 'fire');
+  } else if (kind === 'tailsweep') {
+    if (d <= 165 && d >= 40) hurtHunter(Math.round(20 * dmgMul), Math.cos(a) * 52, Math.sin(a) * 52);
+    burst(m.x, m.y, '#e07a3f', 22, 220);
+  } else if (kind === 'lightning') {
+    summonLightning(m.enraged ? 5 : 3, Math.round(24 * dmgMul));
+  } else if (kind === 'orbs') {
+    const n = m.enraged ? 4 : 3;
+    for (let i = 0; i < n; i++) fireShot(a + (i - (n - 1) / 2) * 0.3, 260, Math.round(16 * dmgMul), '#7fd4ff', 10, 'orb');
+  }
+}
+function normAngle(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+
+// ---------- update ----------
+function update(dt) {
+  if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').hidden = true; }
+  if (mode !== 'hunt') return;
+  huntTime += dt;
+  const h = hunter;
+  h.atkCd = Math.max(0, h.atkCd - dt); h.hurtCd = Math.max(0, h.hurtCd - dt);
+  h.swingT = Math.max(0, h.swingT - dt);
+  h.stamDelay = Math.max(0, h.stamDelay - dt);
+  h.stamina = regenStamina(h.stamina, HUNTER.maxStamina, dt, h.stamDelay);
+  if (h.charging) h.charge = clamp(h.charge + dt / 0.9, 0, 1);
+
+  const mv = moveVector();
+  const inWeb = zones.some(z => z.kind === 'web' && Math.hypot(h.x - z.x, h.y - z.y) < z.r);
+  if (h.rollT >= 0) {
+    h.rollT += dt;
+    const sp = 460 * (1 - h.rollT / HUNTER.rollDuration * 0.4);
+    h.x = clamp(h.x + h.rollDx * sp * dt, 22, W - 22);
+    h.y = clamp(h.y + h.rollDy * sp * dt, 22, H - 22);
+    if (h.rollT >= HUNTER.rollDuration) h.rollT = -1;
+  } else {
+    const sp = HUNTER.speed * (inWeb ? 0.45 : 1) * (h.charging ? 0.4 : 1);
+    h.x = clamp(h.x + mv.x * sp * dt, 22, W - 22);
+    h.y = clamp(h.y + mv.y * sp * dt, 22, H - 22);
+    if (Math.hypot(mv.x, mv.y) > 0.15) { h.angle = Math.atan2(mv.y, mv.x); h.walkT += dt; }
+  }
+  if (zones.some(z => z.kind === 'venom' && Math.hypot(h.x - z.x, h.y - z.y) < z.r) && h.hurtCd <= 0)
+    hurtHunter(7);
+
+  updateMonster(dt);
+
+  for (const t of telegraphs) t.t += dt;
+  telegraphs = telegraphs.filter(t => t.t < t.dur);
+  for (const z of zones) z.t += dt;
+  zones = zones.filter(z => z.t < z.dur);
+
+  for (const s of strikes) {
+    s.t += dt;
+    if (!s.struck && s.t >= s.dur) {
+      s.struck = true; s.flashT = 0.22; shake = Math.max(shake, 5); sfx.zap();
+      burst(s.x, s.y, '#bfe9ff', 18, 220);
+      const dmg = lightningDamage(Math.hypot(h.x - s.x, h.y - s.y), s.r, s.dmg);
+      if (dmg > 0) hurtHunter(dmg);
+    }
+    if (s.flashT) s.flashT -= dt;
+  }
+  strikes = strikes.filter(s => !s.struck || s.flashT > 0);
+
+  for (const ar of arrows) {
+    ar.t += dt; ar.x += ar.vx * dt; ar.y += ar.vy * dt;
+    if (!ar.dead && Math.hypot(ar.x - monster.x, ar.y - monster.y) < monster.def.radius + 6) {
+      ar.dead = true; hurtMonster(ar.dmg, ar.x, ar.y);
+    }
+  }
+  arrows = arrows.filter(a => !a.dead && a.t < 1.6 && a.x > -20 && a.x < W + 20 && a.y > -20 && a.y < H + 20);
+
+  for (const s of shots) {
+    s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    if (!s.dead && Math.hypot(s.x - h.x, s.y - h.y) < s.radius + HUNTER.radius - 4) {
+      s.dead = true; hurtHunter(s.dmg, s.vx * 0.08, s.vy * 0.08);
+    }
+  }
+  shots = shots.filter(s => !s.dead && s.t < 3 && s.x > -30 && s.x < W + 30 && s.y > -30 && s.y < H + 30);
+
+  for (const p of particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.9; p.vy *= 0.9; }
+  particles = particles.filter(p => p.t < p.life);
+  for (const f of floaters) { f.t += dt; f.y -= 42 * dt; }
+  floaters = floaters.filter(f => f.t < 0.9);
+  shake = Math.max(0, shake - dt * 22);
+
+  const outcome = checkOutcome(h.hp, monster.hp);
+  if (outcome === 'win') onWin();
+  else if (outcome === 'lose') onLose();
+  updateHud();
+}
+
+function onWin() {
+  const gained = scoreFor(huntIndex, huntTime, hunter.hp);
+  runScore += gained;
+  const loot = lootFor(monster.def.id);
+  save.materials += loot.materials;
+  save.huntsCleared = Math.max(save.huntsCleared, huntIndex + 1);
+  const nxt = nextHunt(huntIndex);
+  if (nxt !== null) save.unlockedHunt = Math.max(save.unlockedHunt, nxt);
+  save.bestScore = Math.max(save.bestScore, runScore);
+  persist(); sfx.win(); burst(monster.x, monster.y, '#ffd166', 42, 260);
+  if (isCampaignComplete(huntIndex + 1)) {
+    mode = 'end';
+    $('endTitle').textContent = 'Victory! All 4 hunts cleared';
+    $('endText').textContent = `Stormcoil carved: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
+      `Run score ${runScore} · Best ${save.bestScore}. You are the 8-bit legend of the arena.`;
+    $('retryBtn').textContent = 'Hunt again';
+    showOnly('end');
+  } else {
+    mode = 'loot';
+    $('lootTitle').textContent = `${monster.def.name} carved!`;
+    $('lootText').textContent = `Loot: ${loot.parts.join(', ')} (+${loot.materials} materials). ` +
+      `Hunt score +${gained} · Run ${runScore}. Upgrade, swap weapon, then hunt ${MONSTERS[nxt].name}.`;
+    $('nextBtn').textContent = `Next: ${MONSTERS[nxt].name}`;
+    refreshLoot(); showOnly('loot');
+  }
+  updateHud();
+}
+function onLose() {
+  mode = 'end'; sfx.lose();
+  save.bestScore = Math.max(save.bestScore, runScore); persist();
+  $('endTitle').textContent = 'You fainted…';
+  $('endText').textContent = `${monster.def.name} wins this time. Run score ${runScore} · Best ${save.bestScore}. ` +
+    `Watch the red telegraphs and roll through them — your roll has i-frames.`;
+  $('retryBtn').textContent = 'Retry hunt';
+  showOnly('end'); updateHud();
+}
+
+// ---------- drawing (original pixel art, rects only) ----------
+function px(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+function drawArena() {
+  const a = ARENAS[huntIndex];
+  px(0, 0, W, H, a.ground);
+  for (let y = 0; y < H; y += 48) for (let x = (y / 48 % 2) * 24; x < W; x += 48) px(x, y, 24, 24, a.dark);
+  // deterministic props around the edge
+  for (let i = 0; i < 26; i++) {
+    const x = (i * 173 + huntIndex * 61) % W, y = i % 2 ? 8 + (i * 37) % 42 : H - 50 + (i * 29) % 42;
+    px(x, y + 14, 8, 14, '#4a3520'); px(x - 8, y, 24, 18, a.prop); px(x - 3, y - 7, 14, 10, a.accent);
+  }
+  ctx.strokeStyle = a.accent; ctx.lineWidth = 4; ctx.strokeRect(14, 14, W - 28, H - 28);
+}
+function drawTelegraphs() {
+  for (const t of telegraphs) {
+    const p = clamp(t.t / t.dur, 0, 1);
+    ctx.save(); ctx.fillStyle = `rgba(239,71,111,${0.16 + p * 0.3})`;
+    ctx.strokeStyle = '#ef476f'; ctx.lineWidth = 3;
+    if (t.kind === 'circle') { ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(t.x, t.y, t.r * p, 0, 7); ctx.stroke(); }
+    else if (t.kind === 'ring') { ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 7); ctx.arc(t.x, t.y, t.inner, 0, 7, true); ctx.fill(); ctx.stroke(); }
+    else if (t.kind === 'cone') { ctx.beginPath(); ctx.moveTo(t.x, t.y);
+      ctx.arc(t.x, t.y, t.r, t.angle - t.arc / 2, t.angle + t.arc / 2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    else if (t.kind === 'line') { ctx.translate(t.x, t.y); ctx.rotate(t.angle);
+      ctx.fillRect(0, -t.width / 2, t.len, t.width); ctx.strokeRect(0, -t.width / 2, t.len, t.width);
+      ctx.fillRect(0, -t.width / 2, t.len * p, t.width); }
+    ctx.restore();
+  }
+  for (const z of zones) {
+    ctx.save(); ctx.globalAlpha = 0.55;
+    ctx.fillStyle = z.kind === 'web' ? '#e8e8f0' : '#5da832';
+    ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 7); ctx.fill();
+    if (z.kind === 'web') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3;
+        ctx.beginPath(); ctx.moveTo(z.x, z.y); ctx.lineTo(z.x + Math.cos(a) * z.r, z.y + Math.sin(a) * z.r); ctx.stroke(); } }
+    ctx.restore();
+  }
+  for (const s of strikes) {
+    if (!s.struck) {
+      const p = clamp(s.t / s.dur, 0, 1);
+      ctx.save(); ctx.fillStyle = `rgba(127,212,255,${0.14 + p * 0.3})`; ctx.strokeStyle = '#7fd4ff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r * p, 0, 7); ctx.stroke();
+      px(s.x - 3, s.y - 16, 6, 14, '#ffe45e'); px(s.x - 7, s.y - 4, 6, 6, '#ffe45e'); // bolt glyph
+      ctx.restore();
+    } else { // lightning bolt
+      ctx.save(); ctx.strokeStyle = '#eaf7ff'; ctx.lineWidth = 5; ctx.beginPath();
+      let x = s.x + 14, y = 0; ctx.moveTo(x, y);
+      while (y < s.y) { y += 46; x += (Math.random() - 0.5) * 44; ctx.lineTo(x, Math.min(y, s.y)); }
+      ctx.lineTo(s.x, s.y); ctx.stroke();
+      ctx.fillStyle = 'rgba(191,233,255,.5)'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+function shadow(x, y, r) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.beginPath(); ctx.ellipse(x, y + r * 0.75, r, r * 0.34, 0, 0, 7); ctx.fill(); ctx.restore(); }
+
+function drawHunter() {
+  const h = hunter, flip = Math.cos(h.angle) < 0 ? -1 : 1;
+  shadow(h.x, h.y, 18);
+  ctx.save(); ctx.translate(h.x, h.y); ctx.scale(flip, 1);
+  if (h.hurtCd > 0.55) ctx.globalAlpha = 0.45;
+  const bob = Math.sin(h.walkT * 12) * 2, rollSpin = h.rollT >= 0 ? h.rollT / HUNTER.rollDuration * Math.PI * 2 : 0;
+  ctx.rotate(rollSpin * flip);
+  px(-8, 6 + bob, 6, 12, '#33415c'); px(3, 6 - bob, 6, 12, '#33415c');       // legs
+  px(-10, -8 + bob * 0.4, 20, 16, save.armorTier >= 3 ? '#b3542e' : '#3f6b4f'); // torso/armor
+  px(-10, -8 + bob * 0.4, 20, 4, '#ffd166');
+  px(-7, -24 + bob * 0.4, 14, 14, '#e8b48c');                                 // head
+  px(-8, -27 + bob * 0.4, 16, 6, '#5c3a21');                                  // hair/helm
+  px(3, -18 + bob * 0.4, 4, 4, '#10131f');                                    // eye
+  if (save.weaponType === 'blade') {
+    ctx.save(); ctx.translate(12, 0);
+    ctx.rotate(h.swingT > 0 ? -1.6 + (0.22 - h.swingT) / 0.22 * 2.6 : 0.5);
+    px(0, -3, 30, 6, h.swingHeavy && h.swingT > 0 ? '#ffe45e' : '#cfd8e3');
+    px(26, -2, 8, 4, '#eef3f8'); px(-4, -5, 5, 10, '#8a5a2b');
+    ctx.restore();
+  } else {
+    ctx.save(); ctx.translate(13, -2); ctx.rotate(h.charging ? 0 : 0.25);
+    ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 5; ctx.beginPath();
+    ctx.arc(0, 0, 17, -1.25, 1.25); ctx.stroke();
+    ctx.strokeStyle = '#f4f1de'; ctx.lineWidth = 2; ctx.beginPath();
+    const pull = h.charging ? -6 - h.charge * 12 : 5;
+    ctx.moveTo(Math.cos(-1.25) * 17, Math.sin(-1.25) * 17); ctx.lineTo(pull, 0);
+    ctx.lineTo(Math.cos(1.25) * 17, Math.sin(1.25) * 17); ctx.stroke();
+    if (h.charging) { px(pull, -2, 30, 4, h.charge >= 1 ? '#ffe45e' : '#cfd8e3'); }
+    ctx.restore();
+  }
+  ctx.restore();
+  if (h.charging) { // charge bar
+    px(h.x - 26, h.y - 44, 52, 8, '#0a0c14');
+    px(h.x - 24, h.y - 42, 48 * h.charge, 4, h.charge >= 1 ? '#ffe45e' : '#7fd4ff');
+  }
+}
+
+function drawMonster() {
+  const m = monster, id = m.def.id, flip = Math.cos(m.angle) < 0 ? -1 : 1;
+  shadow(m.x, m.y, m.def.radius);
+  ctx.save(); ctx.translate(m.x, m.y); ctx.scale(flip, 1);
+  const flash = m.flash > 0, tele = m.state === 'telegraph';
+  const shakeX = tele ? Math.sin(huntTime * 46) * 2 : 0; ctx.translate(shakeX, 0);
+  const C = (normal) => flash ? '#ffffff' : normal;
+  if (id === 'bristleback') {
+    px(-38, -22, 66, 40, C('#6b4a2f')); px(-38, -30, 50, 12, C('#4a3220')); // body + bristles
+    for (let i = 0; i < 6; i++) px(-34 + i * 10, -40 - (i % 2) * 6, 6, 14, C('#33241a'));
+    px(24, -16, 26, 30, C('#7d5836')); px(44, -4, 12, 12, C('#c98f7a'));    // head + snout
+    px(46, 8, 14, 5, '#f4f1de'); px(34, -12, 6, 6, tele ? '#ef476f' : '#10131f');
+    px(-30, 16, 10, 16, C('#4a3220')); px(14, 16, 10, 16, C('#4a3220'));
+    px(-48, -8, 10, 6, C('#4a3220'));
+  } else if (id === 'venomloom') {
+    ctx.strokeStyle = C('#2e2438'); ctx.lineWidth = 7;
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+      const wig = Math.sin(huntTime * 7 + i * 1.7) * 5;
+      ctx.beginPath(); ctx.moveTo(-14 + i * 10, s * 12);
+      ctx.lineTo(-30 + i * 16, s * 40 + wig); ctx.lineTo(-38 + i * 20, s * 58 + wig); ctx.stroke();
+    }
+    px(-34, -26, 48, 52, C('#4a3566')); px(-26, -18, 30, 14, C('#8ee63f')); // abdomen + venom sac
+    px(10, -18, 30, 36, C('#382a4f'));
+    for (let i = 0; i < 3; i++) px(30, -12 + i * 10, 6, 6, tele ? '#ef476f' : '#ffe45e');
+    px(38, 10, 12, 5, '#f4f1de'); px(38, -16, 12, 5, '#f4f1de');            // fangs
+  } else if (id === 'cindermaw') {
+    const flap = Math.sin(huntTime * (m.enraged ? 11 : 6)) * 14;
+    px(-58, -46 - flap, 52, 16, C('#8c3b2e')); px(-52, 30 + flap, 52, 16, C('#8c3b2e')); // wings
+    px(-64, -52 - flap, 18, 10, C('#c75b39')); px(-58, 40 + flap, 18, 10, C('#c75b39'));
+    px(-42, -24, 72, 48, C('#a84a32')); px(-30, -10, 44, 22, C('#e0a458')); // body + belly
+    px(26, -20, 34, 30, C('#b85538')); px(54, -8, 18, 14, C('#8c3b2e'));   // head + jaw
+    for (let i = 0; i < 4; i++) px(56 + i * 5, 4, 4, 8, '#f4f1de');
+    px(40, -14, 7, 7, tele || m.enraged ? '#ffe45e' : '#10131f');
+    px(28, -34, 8, 16, C('#e8dcc0')); px(-70, -6, 30, 12, C('#8c3b2e'));    // horn + tail
+    px(-22, 22, 12, 18, C('#8c3b2e')); px(12, 22, 12, 18, C('#8c3b2e'));
+    if (m.enraged) { px(66, -4, 16, 8, '#ff8c42'); px(78, -2, 10, 5, '#ffe45e'); }
+  } else { // stormcoil: segmented serpent
+    for (let i = 7; i >= 0; i--) {
+      const segX = -i * 17, segY = Math.sin(huntTime * 5 - i * 0.9) * 13;
+      const size = 30 - i * 2.4;
+      px(segX - size / 2, segY - size / 2, size, size, C(i % 2 ? '#2e5f7a' : '#3a7ca5'));
+      px(segX - 3, segY - size / 2 - 8, 6, 9, C('#ffe45e'));                // electric fin
+    }
+    px(8, -20, 38, 36, C('#3a7ca5')); px(38, -8, 20, 16, C('#2e5f7a'));    // head + jaw
+    px(50, 6, 12, 5, '#f4f1de'); px(30, -13, 7, 7, tele || m.enraged ? '#ffe45e' : '#10131f');
+    px(14, -34, 7, 16, C('#7fd4ff')); px(26, -38, 7, 20, C('#ffe45e'));    // horns
+    if (m.enraged || tele) { // crackling arcs
+      ctx.strokeStyle = '#bfe9ff'; ctx.lineWidth = 3; ctx.beginPath();
+      let x = -70, y = Math.sin(huntTime * 9) * 18; ctx.moveTo(x, y);
+      for (let i = 0; i < 6; i++) { x += 22; y = Math.sin(huntTime * 9 + i * 2) * 22; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function draw() {
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+  drawArena();
+  if (monster) {
+    drawTelegraphs();
+    drawMonster(); drawHunter();
+    for (const ar of arrows) {
+      ctx.save(); ctx.translate(ar.x, ar.y); ctx.rotate(Math.atan2(ar.vy, ar.vx));
+      px(-12, -2, 24, 4, ar.charged ? '#ffe45e' : '#cfd8e3'); px(10, -4, 8, 8, '#eef3f8');
+      px(-16, -6, 7, 4, '#ef476f'); px(-16, 3, 7, 4, '#ef476f'); ctx.restore();
+    }
+    for (const s of shots) { px(s.x - s.radius / 1.4, s.y - s.radius / 1.4, s.radius * 1.4, s.radius * 1.4, s.color);
+      px(s.x - 3, s.y - 3, 6, 6, '#ffffff'); }
+    for (const p of particles) { ctx.globalAlpha = 1 - p.t / p.life; px(p.x - 3, p.y - 3, 6, 6, p.color); }
+    ctx.globalAlpha = 1;
+    ctx.font = 'bold 16px ui-monospace, monospace'; ctx.textAlign = 'center';
+    for (const f of floaters) { ctx.globalAlpha = 1 - f.t / 0.9;
+      ctx.fillStyle = '#000'; ctx.fillText(f.text, f.x + 2, f.y + 2);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+// ---------- HUD / menus ----------
+function fmtTime(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
+function updateHud() {
+  const hp = hunter ? clamp(hunter.hp, 0, HUNTER.maxHp) : HUNTER.maxHp;
+  const st = hunter ? clamp(hunter.stamina, 0, HUNTER.maxStamina) : HUNTER.maxStamina;
+  $('hpFill').style.width = `${hp}%`; $('hpText').textContent = Math.ceil(hp);
+  $('stamFill').style.width = `${st}%`; $('stamText').textContent = Math.floor(st);
+  if (monster) {
+    $('monLbl').textContent = monster.def.name.slice(0, 4).toUpperCase();
+    $('monFill').style.width = `${clamp(monster.hp / monster.maxHp * 100, 0, 100)}%`;
+    $('monText').textContent = Math.max(0, Math.ceil(monster.hp));
+  }
+  $('timeText').textContent = fmtTime(huntTime);
+  $('scoreText').textContent = runScore;
+  $('bestText').textContent = save.bestScore;
+  $('matText').textContent = save.materials;
+  $('potText').textContent = hunter ? hunter.potions : HUNTER.potionsPerHunt;
+  $('muteBtn').textContent = save.muted ? 'MUT' : 'SND';
+}
+function gearLine() {
+  return `Blade: ${BLADES[save.bladeTier].name} · Bow: ${BOWS[save.bowTier].name} · ` +
+    `Armor: ${ARMORS[save.armorTier].name} · Materials: ${save.materials} · Best: ${save.bestScore}` +
+    (isCampaignComplete(save.huntsCleared) ? ' · Campaign cleared!' : '');
+}
+function refreshMenu() {
+  $('wpnBlade').classList.toggle('sel', save.weaponType === 'blade');
+  $('wpnBow').classList.toggle('sel', save.weaponType === 'bow');
+  $('lootBlade').classList.toggle('sel', save.weaponType === 'blade');
+  $('lootBow').classList.toggle('sel', save.weaponType === 'bow');
+  $('gearText').textContent = gearLine();
+  const row = $('huntRow'); row.innerHTML = '';
+  MONSTERS.forEach((m, i) => {
+    const b = document.createElement('button');
+    b.className = 'hunt-btn' + (i === save.unlockedHunt ? ' primary' : '');
+    b.disabled = i > save.unlockedHunt;
+    b.innerHTML = `${i + 1}. ${m.name}<small>${i > save.unlockedHunt ? 'Locked — clear the previous hunt' : m.title}</small>`;
+    b.onclick = () => { runScore = 0; startHunt(i); };
+    row.appendChild(b);
+  });
+}
+function refreshLoot() {
+  refreshMenu();
+  const set = (id, kind, table, tier) => {
+    const cost = upgradeCost(kind, tier), b = $(id);
+    b.textContent = cost === null ? `${table[tier].name} (MAX)`
+      : `Upgrade ${kind}: ${table[tier + 1].name} — ${cost} mat`;
+    b.disabled = !canAfford(save, kind);
+  };
+  set('upBlade', 'blade', BLADES, save.bladeTier);
+  set('upBow', 'bow', BOWS, save.bowTier);
+  set('upArmor', 'armor', ARMORS, save.armorTier);
+}
+function doUpgrade(kind) {
+  const next = applyUpgrade(save, kind);
+  if (!next) return;
+  save = next; persist(); sfx.upgrade(); refreshLoot(); updateHud();
+}
+
+// ---------- input ----------
+function setWeapon(type) { save.weaponType = type; persist(); refreshMenu(); }
+$('wpnBlade').onclick = () => setWeapon('blade');
+$('wpnBow').onclick = () => setWeapon('bow');
+$('lootBlade').onclick = () => { setWeapon('blade'); refreshLoot(); };
+$('lootBow').onclick = () => { setWeapon('bow'); refreshLoot(); };
+$('upBlade').onclick = () => doUpgrade('blade');
+$('upBow').onclick = () => doUpgrade('bow');
+$('upArmor').onclick = () => doUpgrade('armor');
+$('nextBtn').onclick = () => { const n = nextHunt(huntIndex); if (n !== null) startHunt(n); };
+$('lootMenuBtn').onclick = toMenu;
+$('endMenuBtn').onclick = toMenu;
+$('pauseMenuBtn').onclick = toMenu;
+$('retryBtn').onclick = () => { if (mode === 'end' && isCampaignComplete(huntIndex + 1) && hunter.hp > 0) runScore = 0; startHunt(huntIndex); };
+function togglePause() {
+  if (mode === 'hunt') { mode = 'pause'; showOnly('pause'); }
+  else if (mode === 'pause') { mode = 'hunt'; showOnly(null); }
+}
+$('pauseBtn').onclick = togglePause;
+$('btnPause').onclick = togglePause;
+$('resumeBtn').onclick = togglePause;
+$('muteBtn').onclick = () => { save.muted = !save.muted; persist(); updateHud(); };
+
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  if (e.repeat) return;
+  keys.add(k);
+  if (k === 'j') attack(false);
+  else if (k === 'k') startCharge();
+  else if (k === 'l' || k === ' ') roll();
+  else if (k === 'h') potion();
+  else if (k === 'q') swapWeapon();
+  else if (k === 'p' || k === 'escape') togglePause();
+});
+window.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase(); keys.delete(k);
+  if (k === 'k') releaseCharge();
+});
+window.addEventListener('blur', () => { keys.clear(); if (mode === 'hunt') togglePause(); });
+document.addEventListener('gesturestart', (e) => e.preventDefault()); // no pinch-zoom mid-hunt
+
+// touch joystick (multi-touch: tracked by pointerId, buttons are separate pointers)
+const stick = $('stick'), nub = $('nub');
+function stickMove(e) {
+  const r = stick.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const len = Math.hypot(dx, dy), max = r.width / 2 - 8;
+  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+  joy.x = dx / max; joy.y = dy / max;
+  if (Math.hypot(joy.x, joy.y) < 0.14) { joy.x = 0; joy.y = 0; }
+  nub.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+}
+stick.addEventListener('pointerdown', (e) => { joy.id = e.pointerId; stick.setPointerCapture(e.pointerId); stickMove(e); e.preventDefault(); });
+stick.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) stickMove(e); });
+const stickEnd = (e) => { if (e.pointerId === joy.id) { joy.id = null; joy.x = 0; joy.y = 0;
+  nub.style.transform = 'translate(-50%,-50%)'; } };
+stick.addEventListener('pointerup', stickEnd);
+stick.addEventListener('pointercancel', stickEnd);
+
+function bindBtn(id, down, up) {
+  const b = $(id);
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('held'); down(); });
+  const end = (e) => { b.classList.remove('held'); if (up) up(); };
+  b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+bindBtn('btnAtk', () => attack(false));
+bindBtn('btnHvy', startCharge, releaseCharge);
+bindBtn('btnRoll', roll);
+bindBtn('btnPot', potion);
+bindBtn('btnWpn', swapWeapon);
+
+// ---------- main loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  update(dt); draw();
+  requestAnimationFrame(frame);
+}
+// idle backdrop behind the menu
+huntIndex = clamp(save.unlockedHunt, 0, MONSTERS.length - 1);
+hunter = { x: W/2, y: H - 110, angle: -Math.PI/2, hp: HUNTER.maxHp, stamina: HUNTER.maxStamina,
+  potions: HUNTER.potionsPerHunt, rollT: -1, hurtCd: 0, swingT: 0, charging: false, charge: 0, walkT: 0 };
+monster = { def: MONSTERS[huntIndex], x: W/2, y: 150, hp: MONSTERS[huntIndex].hp,
+  maxHp: MONSTERS[huntIndex].hp, state: 'stalk', angle: Math.PI/2, flash: 0, enraged: false };
+arrows = shots = telegraphs = zones = strikes = particles = floaters = [];
+refreshMenu(); updateHud();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
