@@ -24,6 +24,7 @@ import {
   UI_STATES, isUiState, uiTransition, visibleUi, SETTINGS_CATEGORIES,
   isSettingsCategory, nextSettingsCategory, QUALITY_PRESETS, qualityPreset,
   nextQuality, fovFactor,
+  joystickVector, cooldownFraction, SKILL_ARC, arcLayout, QUICK_SLOTS,
 } from '../game-logic.js';
 
 let passed = 0;
@@ -528,5 +529,42 @@ test('v0.8 settings merge clamps and migrates old saves', () => {
   assert.equal(old.options.quality, 'medium');
   assert.equal(old.options.fps, false);
 });
+
+test('v0.9 floating joystick vector: deadzone, clamp, rescale', () => {
+  assert.deepEqual(joystickVector(0, 0, 60), { x: 0, y: 0, magnitude: 0, active: false });
+  assert.equal(joystickVector(5, 0, 60).active, false); // inside deadzone
+  const full = joystickVector(120, 0, 60); // beyond radius clamps
+  assert.equal(full.active, true); assert.ok(Math.abs(full.x - 1) < 1e-9);
+  assert.equal(full.y, 0); assert.equal(full.magnitude, 1);
+  const diag = joystickVector(60, 60, 60);
+  assert.ok(Math.hypot(diag.x, diag.y) <= 1 + 1e-9);
+  assert.ok(diag.x > 0 && diag.y > 0);
+  const half = joystickVector(30, 0, 60);
+  assert.ok(half.magnitude > 0 && half.magnitude < 0.5); // rescaled past deadzone
+  assert.equal(joystickVector(10, 0, 0).active, true); // bad radius never throws
+});
+test('v0.9 cooldown fraction for radial sweeps', () => {
+  assert.equal(cooldownFraction(0, 6), 0);
+  assert.equal(cooldownFraction(6, 6), 1);
+  assert.equal(cooldownFraction(3, 6), 0.5);
+  assert.equal(cooldownFraction(99, 6), 1); // clamped
+  assert.equal(cooldownFraction(-1, 6), 0);
+  assert.equal(cooldownFraction(3, 0), 0); // no total = ready
+});
+test('v0.9 skill arc layout arcs up/left of attack, quick slots', () => {
+  assert.deepEqual(SKILL_ARC.map(x => x.id),
+    ['heavy', 'roll', 'silk', 'silkAtk', 'mount', 'item']);
+  const pts = arcLayout(SKILL_ARC.length, 124);
+  assert.equal(pts.length, 6);
+  assert.ok(pts[0].x < -100 && Math.abs(pts[0].y) < 20); // starts left of attack
+  assert.ok(pts[5].y < -120); // ends above attack
+  for (let i = 1; i < pts.length; i++)
+    assert.ok(pts[i].angleDeg < pts[i - 1].angleDeg); // sweeps left -> up
+  for (const pt of pts) assert.ok(pt.radius >= 124 && pt.radius <= 152);
+  assert.deepEqual(arcLayout(0), []);
+  assert.equal(arcLayout(1)[0].angleDeg, 130); // single = mid-arc
+  assert.deepEqual(QUICK_SLOTS, ['potion', 'flash', 'capture']);
+});
+
 
 console.log(`\n${passed} tests passed${process.exitCode ? ' (with failures above)' : ''}`);
