@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Hunter 3D — Aokaze Village</title>
-<meta name="version" content="0.9">
+<meta name="version" content="0.9.1">
 <meta name="description" content="Original realistic-styled 3D arena monster hunter in Aokaze Village. Eight quests, wirebug silkbind, rideable dog and cat buddies, spiribirds, monster riding, part breaks, captures and customization.">
 <style>
   :root{
@@ -486,6 +486,59 @@
     #touch{display:block} #joyZone{display:none}
     .skill-cluster{transform:scale(calc(var(--touch-scale) * .92))}
   }
+
+  /* v0.9.1 force landscape (quests) + clean playing screen */
+  #scorePill{display:none!important} /* score/materials live in pause/quest menu */
+  #partRow,#buffRow,#silkText{display:none!important}
+  .bar-row:has(#monFill){display:none!important} /* monster HP = floating nameplate */
+  body[data-ui="playing"] header{padding-left:calc(118px + env(safe-area-inset-left));
+    padding-right:calc(58px + env(safe-area-inset-right))}
+  body[data-ui="playing"] .hud{max-width:248px;padding:6px 9px;background:rgba(16,20,36,.42);
+    border-color:rgba(247,240,221,.14);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  body[data-ui="playing"] .bar-row{margin:2px 0;font-size:10px}
+  body[data-ui="playing"] .bar-row .lbl{width:34px}
+  body[data-ui="playing"] .bar{height:8px}
+  #minimap{width:104px;height:72px;opacity:.88;border-width:1px}
+  #questClock{padding:4px 12px;font-size:13px;background:rgba(14,18,32,.55);
+    border-color:rgba(247,240,221,.16);box-shadow:none}
+  #questClock .faints{font-size:11px}
+  #banner{top:15%;font-size:clamp(18px,3.6vw,30px)}
+  #banner small{font-size:clamp(10px,1.8vw,13px);opacity:.85}
+  #prompt{bottom:calc(150px + env(safe-area-inset-bottom));padding:6px 13px;font-size:12px;
+    background:rgba(14,18,32,.6);border-color:rgba(232,179,75,.55)}
+  #touch{transition:opacity .6s ease}
+  .skill-cluster button,.util-btns button,#quickSlots button{opacity:.94}
+  body.controls-idle .skill-cluster button,body.controls-idle .util-btns button,
+  body.controls-idle #quickSlots button{box-shadow:0 4px 12px rgba(0,0,0,.35)}
+  #rotateGate{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:14px;text-align:center;
+    padding:24px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom))
+            calc(24px + env(safe-area-inset-left));
+    background:linear-gradient(180deg,rgba(5,7,12,.94),rgba(5,7,12,.86))}
+  #rotateGate[hidden]{display:none!important}
+  .rotate-phone{width:44px;height:78px;border:3px solid #fff;border-radius:10px;position:relative;
+    animation:rotatePhone 1.8s ease-in-out infinite}
+  .rotate-phone::after{content:"";position:absolute;left:50%;bottom:6px;width:14px;height:3px;
+    border-radius:99px;background:#fff;transform:translateX(-50%)}
+  @keyframes rotatePhone{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(90deg)}}
+  @media (prefers-reduced-motion:reduce){.rotate-phone{animation:none;transform:rotate(90deg)}}
+  #rotateGate h2{margin:6px 0 0;font-size:clamp(22px,6vw,32px);letter-spacing:.18em;text-transform:uppercase}
+  #rotateGate p{margin:0;color:var(--muted);line-height:1.6;max-width:420px;font-size:14px}
+  #rotateGate .row{margin-top:8px}
+  body.portrait-gated #touch,body.portrait-gated header,body.portrait-gated #minimap,
+  body.portrait-gated #mobaTop,body.portrait-gated #nameplates,body.portrait-gated #btnMenu,
+  body.portrait-gated #prompt,body.portrait-gated #banner{visibility:hidden!important}
+  #landscapeHint{position:fixed;z-index:45;left:50%;transform:translateX(-50%);
+    bottom:calc(14px + env(safe-area-inset-bottom));padding:7px 14px;border-radius:99px;
+    background:rgba(10,14,26,.72);border:1px solid var(--line);color:var(--muted);
+    font-size:12px;font-weight:700;letter-spacing:.06em;pointer-events:none;white-space:nowrap}
+  #landscapeHint[hidden]{display:none!important}
+  body.minimap-off[data-ui="playing"] header{padding-left:calc(10px + env(safe-area-inset-left))}
+  @media (orientation:landscape) and (max-height:560px){
+    #minimap{width:96px;height:66px}
+    body[data-ui="playing"] header{padding-left:calc(110px + env(safe-area-inset-left))}
+    body[data-ui="playing"] .hud{max-width:232px}
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -542,6 +595,19 @@
         <div class="track"><i style="background:#e8d3ae;width:100%"></i></div></div>
     </div>
     <div id="prompt" hidden></div>
+    <div id="rotateGate" hidden role="alertdialog" aria-label="Rotate device">
+      <div class="rotate-phone" aria-hidden="true"></div>
+      <h2>Rotate your device</h2>
+      <p>Quests are landscape only — your hunt is paused behind this screen and
+         resumes when you turn sideways. Menus and settings work in portrait.
+         iOS Safari cannot be force-rotated by a web page.</p>
+      <div class="row">
+        <button id="rotatePauseBtn">Quest Menu</button>
+        <button id="rotateVillageBtn">Return to Village</button>
+      </div>
+    </div>
+    <div id="landscapeHint" hidden>↔ Best in landscape for quests</div>
+
     <div id="itemWheel" hidden aria-label="Item wheel"></div>
     <div id="glFallback" hidden>
       <h2>Loading 3D…</h2>
@@ -783,6 +849,7 @@ import {
   uiTransition, visibleUi, SETTINGS_CATEGORIES, nextSettingsCategory,
   QUALITY_PRESETS, qualityPreset, nextQuality, fovFactor,
   joystickVector, cooldownFraction, SKILL_ARC, arcLayout, QUICK_SLOTS,
+  isPortraitGate, showLandscapeHint, hudVisibility, controlOpacity,
 } from './game-logic.js';
 
 const W = 960, H = 540;
@@ -862,6 +929,7 @@ const ARENAS = [
 let mode = 'menu'; // menu | hunt | loot | end | pause
 let uiState = 'title'; let glReady = false; // title | village | playing | paused | settings | howto | loot | end
 let settingsReturn = 'title', settingsCat = 'graphics', howReturn = 'title';
+let portraitGated = false, lastControlAt = performance.now();
 let huntIndex = 0, runScore = 0, huntTime = 0, shake = 0, bannerT = 0;
 let hunter, monster, companion, dog, arrows, shots, telegraphs, zones, strikes, particles, floaters;
 let wirebug = createWirebugState(), spiribirds = [], birdCounts = {}, rideGauge = 0;
@@ -907,22 +975,66 @@ function startHunt(i) {
   mode = 'hunt'; setUi(uiTransition(uiState, 'startQuest') === 'playing' ? 'playing' : 'playing'); showOnly(null);
   const q = questInfo(i);
   banner(`${def.name}`, `${q.board} ${q.stars} — ${def.title} · Weak to ${def.weakness} · ${MEALS.find(m => m.id === selectedMeal).name} · ${FAINT_LIMIT} faints`);
+  tryLockLandscape(); updateOrientationGate();
   sfx.roar(); updateHud();
 }
 
 function banner(main, sub) {
   const b = $('banner'); b.innerHTML = `${main}<small>${sub}</small>`;
-  b.hidden = false; bannerT = 2.2;
+  b.hidden = false; bannerT = 1.6; // brief banners only — clean screen
 }
 function showOnly(id) {
   for (const o of ['title', 'menu', 'loot', 'end', 'pause', 'settings', 'howto']) $(o).hidden = o !== id;
   if (id === 'menu') refreshMenu();
+}
+
+function viewportInfo() {
+  const vv = window.visualViewport;
+  return {
+    width: Math.round(vv?.width || window.innerWidth || 0),
+    height: Math.round(vv?.height || window.innerHeight || 0),
+    uiState, mode,
+    coarsePointer: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+  };
+}
+async function tryLockLandscape() {
+  try { await screen.orientation?.lock?.('landscape'); } catch { /* iOS/unsupported: gate handles it */ }
+}
+function updateOrientationGate() {
+  const info = viewportInfo();
+  const gate = isPortraitGate(info);
+  if (gate !== portraitGated) {
+    portraitGated = gate;
+    document.body.classList.toggle('portrait-gated', gate);
+    $('rotateGate').hidden = !gate;
+    if (gate) { // freeze inputs cleanly; quest timer/combat pause in update()
+      keys.clear(); joy.x = 0; joy.y = 0; joy.id = null;
+      document.getElementById('stick')?.classList.remove('active');
+    }
+  }
+  $('landscapeHint').hidden = !showLandscapeHint(info);
+  return gate;
+}
+function noteControlUse() {
+  lastControlAt = performance.now();
+  document.body.classList.remove('controls-idle');
+  $('touch').style.opacity = controlOpacity({ idleFor: 0, base: save.options.touchOpacity / 100, active: true });
+}
+function updateControlsFade(now) {
+  if (uiState !== 'playing') return;
+  const active = joy.id !== null || !!document.querySelector('#touch .held');
+  const idleFor = (now - lastControlAt) / 1000;
+  $('touch').style.opacity = controlOpacity(
+    { idleFor, base: save.options.touchOpacity / 100, active });
+  document.body.classList.toggle('controls-idle', !active && idleFor > 2.5);
 }
 function setUi(state) {
   uiState = state;
   document.body.dataset.ui = state;
   const v = visibleUi(state);
   $('touch').style.visibility = v.controls ? '' : 'hidden';
+  noteControlUse();
+  updateOrientationGate();
   updateHud();
 }
 function toMenu() { mode = 'menu'; riding = null; setUi('village'); showOnly('menu'); updateHud(); }
@@ -1494,6 +1606,7 @@ function normAngle(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.P
 
 // ---------- update ----------
 function update(dt) {
+  if (updateOrientationGate()) return; // portrait quest: paused behind rotate overlay
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').hidden = true; }
   if (mode !== 'hunt') return;
   huntTime += dt;
@@ -2905,7 +3018,8 @@ function plateAt(el, x, y, height, show) {
   el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
 }
 function updateNameplates() {
-  const show = uiState === 'playing' && save.options.hud && mode === 'hunt';
+  const hv = hudVisibility(uiState, save.options);
+  const show = hv.bars && mode === 'hunt' && !portraitGated;
   if (hunter) {
     $('plateHunterHp').style.width = `${clamp(hunter.hp / hunter.maxHp * 100, 0, 100)}%`;
     $('plateHunterStam').style.width = `${clamp(hunter.stamina / hunter.maxStamina * 100, 0, 100)}%`;
@@ -2918,9 +3032,9 @@ function updateNameplates() {
   }
   plateAt($('plateHunter'), hunter?.x, hunter?.y, 2.9, show && !!hunter);
   plateAt($('plateMonster'), monster?.x, monster?.y, 3.6,
-    show && !!monster && monster.hp > 0 && save.options.monsterBar);
-  plateAt($('plateMiso'), companion?.x, companion?.y, 1.7, show && !!companion);
-  plateAt($('plateSora'), dog?.x, dog?.y, 1.9, show && !!dog && !hunter?.mounted);
+    hv.nameplates.monster && mode === 'hunt' && !portraitGated && !!monster && monster.hp > 0);
+  plateAt($('plateMiso'), companion?.x, companion?.y, 1.7, false); // clean: no buddy plates
+  plateAt($('plateSora'), dog?.x, dog?.y, 1.9, false);
 }
 
 // ---------- HUD / menus ----------
@@ -3014,7 +3128,7 @@ function updateHud() {
 }
 function drawMinimap() {
   const cv = $('minimap'); if (!cv) return;
-  cv.style.display = (uiState === 'playing' && save.options.minimap) ? 'block' : 'none';
+  cv.style.display = (hudVisibility(uiState, save.options).minimap && !portraitGated) ? 'block' : 'none';
   if (cv.style.display === 'none') return;
   drawMap(cv, false);
 }
@@ -3196,7 +3310,7 @@ function showQuestMenu() {
 }
 function closeStartMenu() {
   if (mode !== 'pause') return;
-  mode = 'hunt'; setUi('playing'); showOnly(null); updateHud();
+  mode = 'hunt'; setUi('playing'); showOnly(null); tryLockLandscape(); updateOrientationGate(); updateHud();
 }
 function togglePause() {
   if (mode === 'hunt') openStartMenu();
@@ -3291,6 +3405,7 @@ function renderStartMenu() {
 function applyOptions() {
   const o = save.options;
   document.body.classList.toggle('hud-off', !o.hud);
+  document.body.classList.toggle('minimap-off', !o.minimap);
   document.documentElement.style.setProperty('--touch-scale', o.touchSize / 100);
   document.documentElement.style.setProperty('--touch-opacity', o.touchOpacity / 100);
   document.documentElement.style.setProperty('--hud-scale', o.hudScale / 100);
@@ -3417,6 +3532,7 @@ async function toggleFullscreen() {
   const el = document.documentElement;
   try {
     if (document.fullscreenElement || document.webkitFullscreenElement) {
+      try { screen.orientation?.unlock?.(); } catch {}
       await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.());
     } else if (el.requestFullscreen) {
       await el.requestFullscreen({ navigationUI: 'hide' }).catch(() => el.requestFullscreen());
@@ -3433,13 +3549,25 @@ async function toggleFullscreen() {
     document.body.classList.toggle('immersive');
     banner('FULL VIEW', 'Fullscreen was blocked — the arena already fills this window');
   }
-  setTimeout(resize3D, 60);
+  if (document.fullscreenElement || document.webkitFullscreenElement) tryLockLandscape();
+  setTimeout(() => { resize3D(); updateOrientationGate(); }, 60);
 }
 $('fullscreenBtn').onclick = toggleFullscreen;
 $('pauseBtn').onclick = togglePause;
 $('btnMenu').onclick = () => openStartMenu();
 $('resumeBtn').onclick = togglePause;
 $('muteBtn').onclick = () => { save.muted = !save.muted; persist(); updateHud(); };
+$('rotatePauseBtn').onclick = () => openStartMenu(); // menus usable in portrait
+$('rotateVillageBtn').onclick = () => toMenu();
+window.addEventListener('resize', updateOrientationGate);
+window.addEventListener('orientationchange', () => {
+  updateOrientationGate(); setTimeout(updateOrientationGate, 120); setTimeout(updateOrientationGate, 400);
+});
+window.visualViewport?.addEventListener('resize', updateOrientationGate);
+document.addEventListener('pointerdown', () => { if (uiState === 'playing') noteControlUse(); }, true);
+document.addEventListener('pointermove', () => {
+  if (uiState === 'playing' && (joy.id !== null || document.querySelector('#touch .held'))) noteControlUse();
+}, true);
 
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
@@ -3468,6 +3596,7 @@ window.addEventListener('keydown', (e) => {
     else if (k === 'arrowup' || k === 'arrowleft') setMenuTab(nextMenuTab(menuTab, -1));
     return;
   }
+  noteControlUse();
   keys.add(k);
   if (k === 'j') attack(false);
   else if (k === 'k') startCharge();
@@ -3556,6 +3685,7 @@ function frame(now) {
   if (save.options.fps) { fpsFrames++; fpsTime += rawDt;
     if (fpsTime >= 0.5) { $('fpsCounter').textContent = `${Math.round(fpsFrames / fpsTime)} FPS`;
       fpsFrames = 0; fpsTime = 0; } }
+  updateControlsFade(now);
   update(dt); sync3D(dt);
   requestAnimationFrame(frame);
 }
@@ -3575,7 +3705,7 @@ monster = { def: MONSTERS[huntIndex], x: W/2, y: 150, hp: MONSTERS[huntIndex].hp
   parts: { head: { hp: 1, broken: false }, tail: { hp: 1, broken: false } } };
 arrows = shots = telegraphs = zones = strikes = particles = floaters = [];
 init3D();
-applyOptions(); refreshMenu(); setUi('title'); showOnly('title'); updateHud(); finishLoading();
+applyOptions(); refreshMenu(); setUi('title'); showOnly('title'); updateHud(); finishLoading(); updateOrientationGate();
 requestAnimationFrame(frame);
 
 </script>

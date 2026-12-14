@@ -768,3 +768,71 @@ export function arcLayout(count, radius = 124, startDeg = 184, endDeg = 76) {
 
 /** Bottom-centre quick-use item slots. */
 export const QUICK_SLOTS = ['potion', 'flash', 'capture'];
+
+// ---------- v0.9.1: force landscape + clean playing screen ----------
+
+/** True when the viewport is taller than wide. */
+export function isPortraitViewport(width, height) {
+  return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > width;
+}
+
+/**
+ * Rotate-device gate: only an active quest on a portrait touch device
+ * (or a narrow portrait window) is gated. Title/village/settings/pause
+ * stay usable in portrait; landscape and wide desktop windows never gate.
+ */
+export function isPortraitGate(viewport = {}) {
+  const { width = 0, height = 0, uiState = '', mode = '', coarsePointer = false } = viewport || {};
+  if (uiState !== 'playing' || mode !== 'hunt') return false;
+  if (!isPortraitViewport(width, height)) return false;
+  return coarsePointer === true || Math.min(width, height) <= 600;
+}
+
+/** Small "best in landscape" hint for menus held in portrait (never a gate). */
+export function showLandscapeHint(viewport = {}) {
+  const { width = 0, height = 0, uiState = '', coarsePointer = false } = viewport || {};
+  return coarsePointer === true && isPortraitViewport(width, height) &&
+    ['title', 'village', 'settings', 'howto', 'loot', 'end'].includes(uiState);
+}
+
+/**
+ * Clean-screen visibility while playing: slim bars, small minimap, small
+ * timer, hunter+monster nameplates only. Score/materials/title/meta/footer
+ * never overlay play (they live in the pause/quest menu). Existing HUD,
+ * minimap and monster-bar settings still win.
+ */
+export function hudVisibility(state, options = {}) {
+  const playing = state === 'playing';
+  const hud = playing && options?.hud !== false;
+  return {
+    controls: playing,
+    bars: hud,
+    minimap: hud && options?.minimap !== false,
+    timer: hud,
+    pauseButton: playing,
+    score: false,
+    materials: false,
+    title: false,
+    meta: false,
+    footer: false,
+    buffRow: false,
+    partRow: false,
+    nameplates: {
+      hunter: hud,
+      monster: hud && options?.monsterBar !== false,
+      buddies: false,
+    },
+  };
+}
+
+/**
+ * Touch-control opacity: full user opacity while touched/recently used,
+ * fading to a quiet floor after a few idle seconds so the arena stays clean.
+ * Never exceeds the user's touchOpacity setting (fraction 0..1).
+ */
+export function controlOpacity({ idleFor = 0, base = 0.9, active = false } = {}) {
+  const b = clamp(Number.isFinite(base) ? base : 0.9, 0.1, 1);
+  if (active || !(idleFor > 2.5)) return b;
+  const t = clamp((idleFor - 2.5) / 2, 0, 1); // fade over 2s
+  return b + (Math.min(b, 0.32) - b) * t;
+}

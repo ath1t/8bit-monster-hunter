@@ -1,6 +1,6 @@
 # Monster Hunter 3D — Aokaze Village
 
-**▶ Play now: https://ath1t.github.io/8bit-monster-hunter/** · v0.9 · 8 hunts · Blade + Bow · Wirebug · Rideable buddies · Touch + keyboard
+**▶ Play now: https://ath1t.github.io/8bit-monster-hunter/** · v0.9.1 · 8 hunts · Blade + Bow · Wirebug · Rideable buddies · Touch + keyboard
 
 An original, realistic-styled **3D** arena monster hunter that runs in the
 browser, structured as a Japanese-inspired village hub — **Aokaze Village** —
@@ -42,6 +42,30 @@ the third faint (or an expired timer) fails the quest. Clear all eight to win:
 Red (or blue, for lightning) indicators telegraph every big attack — dodge-roll
 through them: your roll has i-frames. Carve loot after each hunt and spend
 materials on blade, bow, armor and element upgrades.
+
+## v0.9.1 — force landscape (quests) + clean playing screen
+
+- **Landscape quests**: starting/resuming a quest and entering fullscreen
+  attempt `screen.orientation.lock('landscape')` where the browser supports
+  it (failures are caught silently). On a portrait phone/tablet an active
+  quest is covered by a clean full-screen **Rotate your device** overlay —
+  the hunt (timer, combat, banner) is paused behind it, inputs are cleared,
+  and it auto-dismisses the moment the device is sideways, resuming play.
+  Quest Menu / Return to Village buttons on the overlay escape the gate.
+  Title, village, settings, pause and other menus stay usable in portrait,
+  with a small “Best in landscape for quests” hint. Landscape desktop/tablet
+  is unaffected. **Honest iOS limitation: iOS Safari cannot be force-rotated
+  by a web page** (and has no element fullscreen on iPhone), so there the
+  rotate overlay is the enforcement — turn the phone sideways to play.
+- **Clean screen**: slim HP/stamina/sharpness bars top-left, small minimap,
+  small timer/faints pill top-centre, small pause button. Score/materials,
+  title, meta strip, footer, buff/part rows and the verbose wirebug text no
+  longer overlay play (score/materials/parts/buffs live in the pause quest
+  menu). Floating nameplates are hunter + monster only (no buddy plates).
+  Banners are brief (1.6s). Touch controls are translucent and fade to a
+  quiet floor after ~2.5s idle, brightening instantly on touch/key input,
+  never exceeding your touch-opacity setting. HUD / minimap / monster-bar
+  settings toggles keep working exactly as before.
 
 ## v0.9 — MOBA-style playing controls
 
@@ -327,7 +351,7 @@ tests/smoke.mjs             Node smoke tests for the logic module
 node tests/smoke.mjs
 ```
 
-63 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
+66 smoke tests cover damage (blade/bow/charge), armor, lightning telegraph
 damage, stamina spend/regen, dodge i-frames, potions, loot, upgrade costs,
 score, win/lose/enrage thresholds, swing arcs, 8-hunt progression, save
 validation, the v0.3 systems (elemental bonus, part breaks, capture window,
@@ -341,12 +365,14 @@ tab cycling, options validation/save migration/camera factors, 8-slot
 radial layout), and v0.8 (UI state machine
 transitions, controls-only-while-playing visibility, settings categories,
 quality presets, settings clamp/migration), and v0.9 (floating-joystick
-vector/deadzone, cooldown-sweep fraction, skill-arc layout, quick slots). All passing at time of
+vector/deadzone, cooldown-sweep fraction, skill-arc layout, quick slots), and v0.9.1
+(portrait rotate gate only for active quests, clean-HUD visibility with
+settings toggles, idle control fade respecting user opacity). All passing at time of
 writing (Node 24).
 
 ## Verification status (honest)
 
-- ✅ Logic smoke tests pass (60/60); JS syntax-checked (including the inline
+- ✅ Logic smoke tests pass (66/66); JS syntax-checked (including the inline
   module with its CDN import); DOM id / duplicate-id / import-export
   cross-checks clean; page + module serve with HTTP 200; the pinned
   Three.js CDN URL verified reachable; all 3D model/environment builders
@@ -365,6 +391,10 @@ writing (Node 24).
   fullscreen toggle, portrait camera pull-back) is verified by code
   inspection, syntax checks and local serving only — portrait/landscape
   framing and the iOS fullscreen fallback still need Thio's iPhone check.
+  Likewise v0.9.1's rotate-device gate, orientation lock attempt and idle
+  control fade are logic-tested (66/66) and code-inspected, not yet
+  device-verified: iOS Safari cannot be force-rotated by a web page, so
+  the portrait overlay + manual rotation is the real enforcement there.
 
 ## Roadmap
 
@@ -378,8 +408,9 @@ writing (Node 24).
 - [x] v0.7 — Rise-style in-quest start menu (Item Pouch/Equipment/Status/Map/Quest Info/Options), segmented HUD with buff/part/faint/wirebug indicators + item slot, 8-slot radial wheel, persisted options
 - [x] v0.8 — state-based UI: loading/title screen with buttons, controls only while playing, minimal pause menu, cinematic settings (Graphics/Audio/Controls/Gameplay/Interface) persisted + applied live
 - [x] v0.9 — MOBA-style controls: floating joystick, big attack + skill arc with cooldown sweeps, minimap/timer/score top bar, floating HP nameplates, bottom-centre quick slots
-- [ ] v0.9.1 — balance pass from playtesting; weapon/armor crafting tree view
-- [ ] v0.9 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
+- [x] v0.9.1 — force landscape for quests (orientation lock attempt + portrait rotate gate, menus usable in portrait) and clean playing screen (slim bars, small minimap/timer, no score/materials/meta clutter, hunter+monster nameplates only, idle-fading translucent controls, brief banners)
+- [ ] v0.9.2 — balance pass from playtesting; weapon/armor crafting tree view
+- [ ] v1.0 — PWA install + offline play (needs the Three.js engine bundled/cached); gamepad support
 - [ ] Later — co-op hunt, daily hunt modifier, leaderboard
 
 ## License
