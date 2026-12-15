@@ -1722,7 +1722,7 @@ function update(dt) {
   const outcome = checkOutcome(h.hp, monster.hp);
   if (outcome === 'win') onWin();
   else if (outcome === 'lose') onFaint();
-  updateHud();
+  _hudAcc+=dt; if(_hudAcc>=0.1){_hudAcc=0; updateHud();}
 }
 
 function updateCompanion(dt) {
@@ -3039,48 +3039,50 @@ function updateNameplates() {
 
 // ---------- HUD / menus ----------
 function fmtTime(s) { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
+const _hudCache={}; let _hudAcc=0,_mapLast=0;
+function setT(id,v){v=String(v); if(_hudCache[id]!==v){_hudCache[id]=v; const el=$(id); if(el) el.textContent=v;}}
 function updateHud() {
   const maxHp = hunter?.maxHp ?? HUNTER.maxHp, maxSt = hunter?.maxStamina ?? HUNTER.maxStamina;
   const hp = hunter ? clamp(hunter.hp, 0, maxHp) : maxHp;
   const st = hunter ? clamp(hunter.stamina, 0, maxSt) : maxSt;
-  $('hpFill').style.width = `${hp / maxHp * 100}%`; $('hpText').textContent = Math.ceil(hp);
-  $('stamFill').style.width = `${st / maxSt * 100}%`; $('stamText').textContent = Math.floor(st);
+  $('hpFill').style.width = `${hp / maxHp * 100}%`; setT('hpText', Math.ceil(hp));
+  $('stamFill').style.width = `${st / maxSt * 100}%`; setT('stamText', Math.floor(st));
   const sharp = hunter?.sharpness ?? SHARPNESS.max;
   $('sharpFill').style.width = `${sharp}%`;
   $('sharpFill').style.background = sharp >= 60 ? '#7fd4ff' : sharp >= 30 ? '#ffd166' : '#ef476f';
-  $('sharpText').textContent = sharpnessTier(sharp);
+  setT('sharpText', sharpnessTier(sharp));
   const item = ITEM_DEFS[selectedItem];
   const count = item.id === 'whetstone' ? '∞' : itemCount(item.id);
-  $('itemText').textContent = `${item.label} ×${count}`;
-  $('btnItemLabel').textContent = item.label;
-  $('btnItemIcon').textContent = item.icon;
-  $('btnItemCount').textContent = count;
+  setT('itemText', `${item.label} ×${count}`);
+  setT('btnItemLabel', item.label);
+  setT('btnItemIcon', item.icon);
+  setT('btnItemCount', count);
   if (monster) {
-    $('monLbl').textContent = monster.def.name.slice(0, 4).toUpperCase();
+    setT('monLbl', monster.def.name.slice(0, 4).toUpperCase());
     $('monFill').style.width = `${clamp(monster.hp / monster.maxHp * 100, 0, 100)}%`;
-    $('monText').textContent = Math.max(0, Math.ceil(monster.hp));
+    setT('monText', Math.max(0, Math.ceil(monster.hp)));
   }
   const q = questInfo(huntIndex);
-  $('questText').textContent = mode === 'hunt' || mode === 'pause'
-    ? `${q.board} ${q.stars} · ${monster?.def.name ?? ''}` : `${VILLAGE.name}`;
-  $('timeText').textContent = mode === 'hunt' || mode === 'pause'
-    ? `${fmtTime(questTimeRemaining(huntIndex, huntTime))} left` : fmtTime(huntTime);
-  $('faintText').textContent = `${faintsThisQuest}/${FAINT_LIMIT}`;
+  setT('questText', mode === 'hunt' || mode === 'pause'
+    ? `${q.board} ${q.stars} · ${monster?.def.name ?? ''}` : `${VILLAGE.name}`);
+  setT('timeText', mode === 'hunt' || mode === 'pause'
+    ? `${fmtTime(questTimeRemaining(huntIndex, huntTime))} left` : fmtTime(huntTime));
+  setT('faintText', `${faintsThisQuest}/${FAINT_LIMIT}`);
   const birds = Object.entries(birdCounts).filter(([, n]) => n > 0)
     .map(([id, n]) => `${SPIRIBIRDS.find(b => b.id === id).name.split(' ')[0]}×${n}`).join(' ');
-  $('birdText').textContent = birds || '—';
-  $('silkText').textContent = wirebug.charges >= WIREBUG.maxCharges ? 'wirebug ready'
-    : `wirebug ${wirebug.charges} (+1 in ${wirebugNextCooldown(wirebug).toFixed(0)}s)`;
+  setT('birdText', birds || '—');
+  setT('silkText', wirebug.charges >= WIREBUG.maxCharges ? 'wirebug ready'
+    : `wirebug ${wirebug.charges} (+1 in ${wirebugNextCooldown(wirebug).toFixed(0)}s)`);
   $('rideFill').style.width = `${rideGauge}%`;
-  $('silkPips').textContent = '◆'.repeat(wirebug.charges) + '◇'.repeat(WIREBUG.maxCharges - wirebug.charges);
-  $('itemSlotIcon').textContent = item.icon;
-  $('itemSlotName').textContent = item.label;
-  $('itemSlotCount').textContent = `×${count}`;
+  setT('silkPips', '◆'.repeat(wirebug.charges) + '◇'.repeat(WIREBUG.maxCharges - wirebug.charges));
+  setT('itemSlotIcon', item.icon);
+  setT('itemSlotName', item.label);
+  setT('itemSlotCount', `×${count}`);
   $('itemSlot').style.display = uiState === 'playing' ? 'block' : 'none';
   $('btnMenu').style.display = uiState === 'playing' ? '' : 'none';
   document.querySelector('.bar-row:has(#monFill)')?.style.setProperty('display', save.options.monsterBar ? '' : 'none');
-  $('faintIcons').textContent = '♥'.repeat(Math.max(0, FAINT_LIMIT - faintsThisQuest)) +
-    '♡'.repeat(Math.min(FAINT_LIMIT, faintsThisQuest));
+  setT('faintIcons', '♥'.repeat(Math.max(0, FAINT_LIMIT - faintsThisQuest)) +
+    '♡'.repeat(Math.min(FAINT_LIMIT, faintsThisQuest)));
   if (monster?.parts) {
     for (const [id, part] of [['partHead', 'head'], ['partTail', 'tail']]) {
       const el = $(id), broken = monster.parts[part].broken;
@@ -3093,18 +3095,18 @@ function updateHud() {
   for (const b of SPIRIBIRDS) if (birdCounts[b.id])
     buffs.push(`<span class="buff"><i style="color:${b.color}">●</i>${b.desc} ×${birdCounts[b.id]}</span>`);
   if (isRideable(rideGauge)) buffs.push('<span class="buff"><i>♞</i>Rideable!</span>');
-  $('buffRow').innerHTML = (mode === 'hunt' || mode === 'pause') ? buffs.join('') : '';
+  const _bh=(mode==='hunt'||mode==='pause')?buffs.join(''):''; if(_hudCache.buffRow!==_bh){_hudCache.buffRow=_bh;$('buffRow').innerHTML=_bh;}
   drawMinimap();
-  $('scoreText').textContent = runScore;
-  $('bestText').textContent = save.bestScore;
-  $('matText').textContent = save.materials;
-  $('muteBtn').textContent = save.muted ? 'MUT' : 'SND';
+  setT('scoreText', runScore);
+  setT('bestText', save.bestScore);
+  setT('matText', save.materials);
+  setT('muteBtn', save.muted ? 'MUT' : 'SND');
   // v0.9 MOBA top bar + cooldown sweeps + quick slots
-  $('topTimer').textContent = mode === 'hunt' || mode === 'pause'
-    ? fmtTime(questTimeRemaining(huntIndex, huntTime)) : fmtTime(huntTime);
-  $('topFaints').textContent = $('faintIcons').textContent;
-  $('topScore').textContent = runScore;
-  $('topMats').textContent = `◆ ${save.materials} materials`;
+  setT('topTimer', mode === 'hunt' || mode === 'pause'
+    ? fmtTime(questTimeRemaining(huntIndex, huntTime)) : fmtTime(huntTime));
+  setT('topFaints', $('faintIcons').textContent);
+  setT('topScore', runScore);
+  setT('topMats', `◆ ${save.materials} materials`);
   const setCd = (id, frac) => { const el = $(id); if (el) el.style.setProperty('--cd', clamp(frac, 0, 1)); };
   setCd('btnAtk', cooldownFraction(hunter?.atkCd, 0.62));
   setCd('btnHvy', cooldownFraction(hunter?.atkCd, 0.62));
@@ -3113,8 +3115,8 @@ function updateHud() {
   const silkCd = wirebug.charges > 0 ? 0
     : cooldownFraction(wirebugNextCooldown(wirebug), WIREBUG.cooldownSec);
   setCd('btnSilk', silkCd); setCd('btnSilkAtk', silkCd);
-  $('silkCount').textContent = wirebug.charges;
-  $('silkAtkCount').textContent = wirebug.charges;
+  setT('silkCount', wirebug.charges);
+  setT('silkAtkCount', wirebug.charges);
   setCd('btnMount', riding ? 0 : 1 - rideGauge / RIDE.threshold);
   $('btnMount').classList.toggle('ready', isRideable(rideGauge) && !riding);
   setCd('btnItem', item.id !== 'whetstone' && itemCount(item.id) <= 0 ? 1 : 0);
@@ -3126,7 +3128,8 @@ function updateHud() {
     $(`q${cap}`).classList.toggle('sel', ITEM_DEFS[selectedItem].id === qid);
   }
 }
-function drawMinimap() {
+function drawMinimap(force) {
+  const now=performance.now(); if(!force && now-_mapLast<66) return; _mapLast=now;
   const cv = $('minimap'); if (!cv) return;
   cv.style.display = (hudVisibility(uiState, save.options).minimap && !portraitGated) ? 'block' : 'none';
   if (cv.style.display === 'none') return;
