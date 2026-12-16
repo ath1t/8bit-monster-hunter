@@ -853,9 +853,9 @@ export function craftDraught(save) {
 }
 
 export const QUALITY = {
-  low: { pixelRatio: 1, shadows: false, grass: 0, trees: 16 },
-  medium: { pixelRatio: 1.35, shadows: true, grass: 140, trees: 28 },
-  high: { pixelRatio: 1.6, shadows: true, grass: 240, trees: 34 },
+  low: { pixelRatio: 1, shadows: false, grass: 220, trees: 16 },
+  medium: { pixelRatio: 1.25, shadows: true, grass: 720, trees: 28 },
+  high: { pixelRatio: 1.5, shadows: true, grass: 1200, trees: 34 },
 };
 
 export function qualityOf(id) {

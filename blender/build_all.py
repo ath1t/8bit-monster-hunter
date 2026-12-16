@@ -9,7 +9,10 @@ import json
 import math
 import os
 import struct
+import sys
 from mathutils import Vector, Euler
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MODEL_DIR = os.path.join(ROOT, "assets", "models")
@@ -998,14 +1001,28 @@ def _rest_pose():
 
 def _stage(bg=(0.09, 0.08, 0.07), floor=True):
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_WORKBENCH"
-    scene.display.shading.light = "STUDIO"
-    scene.display.shading.color_type = "MATERIAL"
-    scene.display.shading.show_shadows = True
-    scene.display.shading.shadow_intensity = 0.45
+    # EEVEE so the baked color, normal, and roughness maps show up in the UI art.
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.eevee.taa_render_samples = 16
     world = bpy.data.worlds.new("World")
     scene.world = world
+    world.use_nodes = True
     world.color = bg
+    background = world.node_tree.nodes.get("Background")
+    if background:
+        background.inputs[0].default_value = (0.62, 0.66, 0.7, 1.0)
+        background.inputs[1].default_value = 0.55
+    sun = bpy.data.lights.new("Key", "SUN")
+    sun.energy = 4.2
+    sun.angle = 0.35
+    sun_ob = bpy.data.objects.new("Key", sun)
+    bpy.context.scene.collection.objects.link(sun_ob)
+    sun_ob.rotation_euler = (0.85, 0.2, 0.55)
+    fill = bpy.data.lights.new("Fill", "SUN")
+    fill.energy = 1.6
+    fill_ob = bpy.data.objects.new("Fill", fill)
+    bpy.context.scene.collection.objects.link(fill_ob)
+    fill_ob.rotation_euler = (1.1, -0.5, -1.4)
     # Workbench ignores the world color in background renders, so a card sits behind the subject.
     bpy.ops.mesh.primitive_plane_add(size=18, location=(0, 4.2, 1.2), rotation=(math.pi / 2, 0, 0))
     card = bpy.context.active_object
@@ -1037,8 +1054,26 @@ def render_still(path, size, distance, look_z, bg=(0.09, 0.08, 0.07), lens=48, f
 
 def show_longblade_only():
     for ob in bpy.context.scene.objects:
-        if ob.name in ("WeaponCleaver", "WeaponFangL", "WeaponFangR"):
+        if ob.name.startswith(("WeaponCleaver", "WeaponFang")):
             ob.hide_render = True
+
+
+def _move_roots(before, loc, rot_z):
+    for ob in bpy.data.objects:
+        if ob in before or ob.parent is not None:
+            continue
+        ob.location.x += loc[0]
+        ob.location.y += loc[1]
+        ob.location.z += loc[2]
+        ob.rotation_euler.z += rot_z
+
+
+def render_glb(glb, path, size, dist, look, longblade=False):
+    reset()
+    bpy.ops.import_scene.gltf(filepath=glb)
+    if longblade:
+        show_longblade_only()
+    render_still(path, size, dist, look)
 
 
 def render_wide(path, w, h, distance, look_z, bg=(0.07, 0.08, 0.1)):
@@ -1141,36 +1176,27 @@ def build_emblem(pad=1.0):
 
 
 def main():
-    print("building models")
-    build_hunter(os.path.join(MODEL_DIR, "hunter.glb"))
-    build_cat(os.path.join(MODEL_DIR, "soot.glb"))
-    build_dog(os.path.join(MODEL_DIR, "bramble.glb"))
-    build_tuskbane(os.path.join(MODEL_DIR, "tuskbane.glb"))
-    build_spider(os.path.join(MODEL_DIR, "silkreaver.glb"))
-    build_wyvern(os.path.join(MODEL_DIR, "embercrest.glb"))
-    build_serpent(os.path.join(MODEL_DIR, "stormspine.glb"))
-    build_pebblit(os.path.join(MODEL_DIR, "pebblit.glb"))
-    build_wisp(os.path.join(MODEL_DIR, "wispwyrm.glb"))
-    build_smith(os.path.join(MODEL_DIR, "npc_smith.glb"))
-    build_clerk(os.path.join(MODEL_DIR, "npc_clerk.glb"))
+    import realistic
+    if os.environ.get("MHW_SKIP_MODELS") == "1":
+        print("keeping exported models")
+    else:
+        print("building realistic models")
+        realistic.export_all(MODEL_DIR)
 
-    print("rendering ui")
-    shots = [
-        (build_hunter, os.path.join(UI_DIR, "portrait_hunter.png"), 512, 3.3, 1.05),
-        (build_cat, os.path.join(UI_DIR, "portrait_soot.png"), 384, 1.3, 0.35),
-        (build_dog, os.path.join(UI_DIR, "portrait_bramble.png"), 384, 2.2, 0.6),
-        (build_tuskbane, os.path.join(UI_DIR, "icon_tuskbane.png"), 256, 3.4, 0.7),
-        (build_spider, os.path.join(UI_DIR, "icon_silkreaver.png"), 256, 2.6, 0.55),
-        (build_wyvern, os.path.join(UI_DIR, "icon_embercrest.png"), 256, 3.6, 1.0),
-        (build_serpent, os.path.join(UI_DIR, "icon_stormspine.png"), 256, 4.2, 0.5),
-        (build_smith, os.path.join(UI_DIR, "portrait_smith.png"), 384, 3.2, 1.0),
-        (build_clerk, os.path.join(UI_DIR, "portrait_clerk.png"), 384, 3.2, 1.0),
+    print("rendering ui from the exported meshes")
+    portraits = [
+        ("hunter.glb", "portrait_hunter.png", 512, 3.4, 1.15, True),
+        ("soot.glb", "portrait_soot.png", 384, 1.35, 0.38, False),
+        ("bramble.glb", "portrait_bramble.png", 384, 2.3, 0.6, False),
+        ("tuskbane.glb", "icon_tuskbane.png", 256, 3.8, 0.75, False),
+        ("silkreaver.glb", "icon_silkreaver.png", 256, 2.8, 0.55, False),
+        ("embercrest.glb", "icon_embercrest.png", 256, 3.8, 1.05, False),
+        ("stormspine.glb", "icon_stormspine.png", 256, 4.4, 0.5, False),
+        ("npc_smith.glb", "portrait_smith.png", 384, 3.4, 1.15, False),
+        ("npc_clerk.glb", "portrait_clerk.png", 384, 3.4, 1.15, False),
     ]
-    for builder, path, size, dist, look in shots:
-        builder(export_path=None, do_reset=True)
-        if builder is build_hunter:
-            show_longblade_only()
-        render_still(path, size, dist, look)
+    for glb, png, size, dist, look, blade in portraits:
+        render_glb(os.path.join(MODEL_DIR, glb), os.path.join(UI_DIR, png), size, dist, look, blade)
 
     for kind, filename in (
         ("longblade", "icon_longblade.png"),
@@ -1192,16 +1218,14 @@ def main():
 
     # Key art: hunter and the boar, no title lettering (the page sets the name).
     reset()
-    build_hunter(do_reset=False)
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(MODEL_DIR, "hunter.glb"))
     show_longblade_only()
-    hunter = bpy.data.objects["Hunter"]
-    hunter.location = (-1.15, 0.1, 0)
-    hunter.rotation_euler.z = 0.5
-    build_tuskbane(do_reset=False)
-    boar = bpy.data.objects["Tuskbane"]
-    boar.location = (1.25, 0.35, 0)
-    boar.rotation_euler.z = -0.8
-    render_wide(os.path.join(UI_DIR, "splash.png"), 1280, 720, 5.6, 0.9, bg=(0.11, 0.13, 0.16))
+    _move_roots(before, (-1.25, 0.15, 0), 0.5)
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(MODEL_DIR, "tuskbane.glb"))
+    _move_roots(before, (1.4, 0.45, 0), -0.75)
+    render_wide(os.path.join(UI_DIR, "splash.png"), 1280, 720, 6.2, 0.95, bg=(0.11, 0.13, 0.16))
 
     indigo = (0.16, 0.20, 0.34)
     build_emblem(pad=1.0)
@@ -1228,4 +1252,9 @@ def report_glb(path):
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        sys.exit(1)

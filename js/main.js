@@ -4,7 +4,7 @@ import {
   pullKit, refundKit, applyCraft, equipWeapon, buyItem, setMeal, craftCost,
   computeRewards, grantRewards, addParts, portraitBlocked, joystickVector,
   cooldownFraction, sharpnessTier, flowTier, FLOW_NAMES, chargeLevel,
-  MONSTERS, qualityOf,
+  MONSTERS, qualityOf, terrainHeight,
 } from './logic.js';
 import {
   createHunt, stepHunt, interactPrompt, huntStatus, slayNow, fillRide, tryBeginRide, SILK_CD,
@@ -45,7 +45,34 @@ window.__MHW = {
   status: () => (hunt ? huntStatus(hunt) : { mode }),
   slay() { if (hunt) slayNow(hunt); },
   finish() { if (hunt) stepHunt(hunt, { finish: true }, 0.05); },
-  ride() { if (hunt) { fillRide(hunt); tryBeginRide(hunt); } },
+  ride() {
+    if (!hunt) return;
+    fillRide(hunt);
+    const m = hunt.monster;
+    if (Math.hypot(hunt.player.x - m.x, hunt.player.z - m.z) > 2.2) {
+      hunt.player.x = m.x + Math.sin(m.yaw) * 1.4;
+      hunt.player.z = m.z + Math.cos(m.yaw) * 1.4;
+      hunt.player.y = terrainHeight(hunt.player.x, hunt.player.z);
+    }
+    tryBeginRide(hunt);
+  },
+  near() {
+    if (!hunt) return;
+    const m = hunt.monster;
+    const face = m.yaw || 0;
+    // Stand off the camera line so a close view of the beast is not a view of the hunter's back.
+    hunt.player.x = m.x + Math.cos(face) * 7;
+    hunt.player.z = m.z - Math.sin(face) * 7;
+    hunt.player.y = terrainHeight(hunt.player.x, hunt.player.z);
+    hunt.player.yaw = Math.atan2(m.x - hunt.player.x, m.z - hunt.player.z);
+    hunt.player.anim = 'idle';
+    hunt.player.action = 'idle';
+    hunt.player.mountedDog = false;
+    hunt.player.ridingMonster = false;
+    m.discovered = true;
+    m.anim = 'idle';
+  },
+  frame(modeName) { view?.setFrame(modeName || null); },
 };
 
 function setMode(next) {

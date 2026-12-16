@@ -27,7 +27,7 @@ the branch is merged.
 5. In the rift, find the target (press **Scout** and the lumenmoths lead you). Dodge the tells, break the head or the tail, and either slay and carve or capture.
 6. A hurt monster flees to its nest and sleeps. Two drowsy vials on a sleeper, or a snare plus two vials, is a capture and pays better than a carve.
 7. Enough silkbind hits make the beast **threadable**. Mount it, steer it, and slam — into a slope if you can.
-8. Three faints, or the clock, fails the scroll. Camp (the red tent) restores you and cooks bitter herbs into draughts.
+8. Three faints, or the clock, fails the scroll. The canvas tent at Lantern Camp restores you and cooks bitter herbs into draughts.
 
 ## Controls
 
@@ -85,16 +85,18 @@ bash blender/build_all.sh
 # or: blender -b -P blender/build_all.py
 ```
 
-`blender/build_all.py` procedurally builds low-poly meshes, rigid-skins them to simple armatures (one bone per body part), and bakes Idle / Run / Attack / Cast / Dodge / Silk / Death / Charge / Sharpen / Ride where that body has them. It exports `.glb` into `assets/models/` and renders icons, portraits, the title splash, and the PWA icons with the Workbench engine into `assets/ui/` and `assets/icons/`.
+`blender/build_all.py` calls `blender/realistic.py`, which fuses smooth volumes, bakes albedo / normal / roughness maps, and binds them with automatic weights so limbs deform. Hard details (weapons, plates, eyes, tusks) stay pinned to one bone. Clips are Idle / Run / Attack / Cast / Dodge / Silk / Death / Charge / Sharpen / Ride where that body has them. The script exports `.glb` into `assets/models/` and renders icons, portraits, the title splash, and the PWA icons with the Workbench engine into `assets/ui/` and `assets/icons/`.
 
 Current weight (no server build, so this is what ships):
 
 | | |
 | --- | --- |
-| `assets/models/` | about 1.7 MB (11 GLBs) |
-| `assets/ui/` | about 2.8 MB |
+| `assets/models/` | about 5.4 MB (11 GLBs, PBR maps packed in) |
+| `assets/ui/` | about 2.7 MB |
 | `assets/icons/` | about 0.5 MB |
 | `vendor/` (Three.js r160 + GLTFLoader + SkeletonUtils) | about 1.4 MB |
+
+About 10 MB of models, interface art, and Three.js together. Grass, trees, and rocks are instanced. Quality settings cut grass and tree counts on low.
 
 ## Hosting
 

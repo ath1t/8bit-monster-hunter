@@ -125,8 +125,8 @@ export function createHunt({ questId = 'q1', save = {}, kit = null, seed = 1 } =
     weapon,
     tier,
     armor,
-    cat: { x: -1.2, z: 40, yaw: 0, cd: 1.5, healCd: 4 },
-    dog: { x: 1.2, z: 40, yaw: 0 },
+    cat: { x: -2.4, z: 39.2, yaw: 0, cd: 1.5, healCd: 4 },
+    dog: { x: 2.6, z: 38.4, yaw: 0 },
     smalls: SMALL_SPAWNS.map((s, i) => ({
       id: i, kind: s.kind, x: s.x, z: s.z, yaw: 0,
       hp: s.kind === 'pebblit' ? 36 : 26,

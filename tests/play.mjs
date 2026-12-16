@@ -73,8 +73,40 @@ while (Date.now() - start < 30000) {
 await page.keyboard.up('KeyW');
 const mid = await page.evaluate(() => window.__MHW.status());
 
+await page.evaluate(() => {
+  window.__MHW.open('pause');
+  window.__MHW.frame('hunter');
+  document.getElementById('panel-pause').hidden = true;
+  document.getElementById('hud').hidden = true;
+  document.getElementById('touch').hidden = true;
+});
+await page.waitForTimeout(700);
+await page.screenshot({ path: `${OUT}/close-hunter.png` });
+
+await page.evaluate(() => {
+  window.__MHW.near();
+  window.__MHW.frame('monster');
+});
+await page.waitForTimeout(700);
+await page.screenshot({ path: `${OUT}/close-monster.png` });
+
+const fps = await page.evaluate(() => new Promise((resolve) => {
+  let n = 0;
+  const t0 = performance.now();
+  function tick(now) {
+    n += 1;
+    if (now - t0 < 2000) requestAnimationFrame(tick);
+    else resolve(Math.round((n * 1000) / (now - t0)));
+  }
+  requestAnimationFrame(tick);
+}));
+
+await page.evaluate(() => {
+  window.__MHW.frame(null);
+  window.__MHW.open('hunt');
+});
 await page.evaluate(() => window.__MHW.ride());
-await page.waitForTimeout(500);
+await page.waitForTimeout(700);
 await page.screenshot({ path: `${OUT}/ride.png` });
 
 await page.evaluate(() => { window.__MHW.slay(); window.__MHW.finish(); });
@@ -91,7 +123,7 @@ const sw = await page.evaluate(async () => {
 await browser.close();
 server.close();
 
-const report = { errors, mid, sw, port };
+const report = { errors, mid, sw, port, fps, note: 'fps is headless SwiftShader, not a phone' };
 console.log(JSON.stringify(report, null, 2));
 if (errors.length) process.exitCode = 1;
 if (!sw.supported || !sw.scope) {
