@@ -31,6 +31,11 @@ try {
     messages: [{ role: 'user', content: prompt }],
   });
   const content = contentFromCompletion(data).trim();
+  if (!content) {
+    const err = new Error('NVIDIA API returned empty content');
+    err.code = 'EMPTY_CONTENT';
+    throw err;
+  }
   console.log(JSON.stringify({
     ok: true,
     model: data?.model || process.env.NVIDIA_MODEL || DEFAULT_MODEL,
