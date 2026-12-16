@@ -75,8 +75,22 @@ function deadlineSignal(signal, deadlineMs) {
   return AbortSignal.any([signal, timeout]);
 }
 
+function abortedError() {
+  return Object.assign(new Error('Aborted'), { code: 'ABORTED' });
+}
+
+function isAbortLike(err) {
+  return err?.name === 'AbortError'
+    || err?.name === 'TimeoutError'
+    || err?.code === 'ABORTED'
+    || err?.code === 20
+    || err?.code === 23;
+}
+
 /**
  * Poll NVCF until the invocation completes (200) or times out.
+ * Status is fetched immediately (before sleeping) so a short pollTimeoutMs
+ * still gets at least one status request.
  * @param {string} requestId
  * @param {string} apiKey
  * @param {{ signal?: AbortSignal, pollIntervalMs?: number, pollTimeoutMs?: number }} [opts]
@@ -93,15 +107,12 @@ export async function pollNvcfStatus(requestId, apiKey, {
   const deadline = Date.now() + pollTimeoutMs;
 
   while (true) {
+    if (signal?.aborted) throw abortedError();
     if (Date.now() >= deadline) throw pollTimeoutError(requestId, pollTimeoutMs);
 
-    const waitMs = Math.min(pollIntervalMs, Math.max(0, deadline - Date.now()));
-    await sleep(waitMs, signal);
-    if (Date.now() >= deadline) throw pollTimeoutError(requestId, pollTimeoutMs);
-
-    let res;
+    let data;
     try {
-      res = await fetch(url, {
+      const res = await fetch(url, {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${apiKey}`,
@@ -109,31 +120,38 @@ export async function pollNvcfStatus(requestId, apiKey, {
         },
         signal: deadlineSignal(signal, deadline),
       });
+      const text = await res.text();
+      data = parseJsonBody(text);
+
+      if (res.status === 202) {
+        // Wait between polls only after a pending response, capped by remaining budget.
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) throw pollTimeoutError(requestId, pollTimeoutMs, data);
+        await sleep(Math.min(pollIntervalMs, remaining), signal);
+        continue;
+      }
+
+      if (!res.ok) throw httpError(data, res.status);
+
+      if (!data?.choices?.[0]?.message) {
+        throw Object.assign(new Error('NVIDIA API returned no completion choices'), {
+          code: 'EMPTY_COMPLETION',
+          status: res.status,
+          body: data,
+        });
+      }
+      return data;
     } catch (err) {
-      if (err?.name === 'TimeoutError' || err?.code === 23 /* ABORT_ERR from timeout */) {
-        throw pollTimeoutError(requestId, pollTimeoutMs);
+      if (err?.code === 'POLL_TIMEOUT' || err?.code === 'HTTP_ERROR' || err?.code === 'EMPTY_COMPLETION') {
+        throw err;
+      }
+      // Prefer the caller's abort over our poll-deadline timeout.
+      if (signal?.aborted) throw abortedError();
+      if (isAbortLike(err) || Date.now() >= deadline) {
+        throw pollTimeoutError(requestId, pollTimeoutMs, data ?? null);
       }
       throw err;
     }
-
-    const text = await res.text();
-    const data = parseJsonBody(text);
-
-    if (res.status === 202) {
-      if (Date.now() >= deadline) throw pollTimeoutError(requestId, pollTimeoutMs, data);
-      continue;
-    }
-
-    if (!res.ok) throw httpError(data, res.status);
-
-    if (!data?.choices?.[0]?.message) {
-      throw Object.assign(new Error('NVIDIA API returned no completion choices'), {
-        code: 'EMPTY_COMPLETION',
-        status: res.status,
-        body: data,
-      });
-    }
-    return data;
   }
 }
 
