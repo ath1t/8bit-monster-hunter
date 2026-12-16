@@ -177,7 +177,7 @@ export async function chatCompletions({
   pollTimeoutMs = DEFAULT_POLL_TIMEOUT_MS,
 } = {}) {
   if (!apiKey) {
-    const err = new Error('NVIDIA_API_KEY is not set');
+    const err = new Error('NVIDIA_API_KEY (or NVIDIA) is not set');
     err.code = 'MISSING_KEY';
     throw err;
   }
@@ -189,7 +189,7 @@ export async function chatCompletions({
       Accept: 'application/json',
     },
     body: JSON.stringify({ model, messages, max_tokens, temperature, stream: false }),
-    signal,
+    signal: deadlineSignal(signal, Date.now() + 60000),
   });
   const text = await res.text();
   const data = parseJsonBody(text);
