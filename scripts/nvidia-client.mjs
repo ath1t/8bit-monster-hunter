@@ -7,7 +7,8 @@ export const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 export const DEFAULT_MODEL = 'meta/llama-3.1-8b-instruct';
 
 export function getApiKey() {
-  const key = process.env.NVIDIA_API_KEY?.trim();
+  // Prefer NVIDIA_API_KEY; also accept NVIDIA (common App Secrets short name).
+  const key = process.env.NVIDIA_API_KEY?.trim() || process.env.NVIDIA?.trim();
   return key || null;
 }
 
