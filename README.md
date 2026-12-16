@@ -1,6 +1,6 @@
-# Monster Hunter 3D — Aokaze Village
+# MHW — Monster Hunter 3D
 
-**▶ Play now: https://ath1t.github.io/8bit-monster-hunter/** · v0.9.1 · 8 hunts · Blade + Bow · Wirebug · Rideable buddies · Touch + keyboard
+**▶ Play now: https://mhw.ath1t.workers.dev/** · v0.9.1 · 8 hunts · Blade + Bow · Wirebug · Rideable buddies · Touch + keyboard
 
 An original, realistic-styled **3D** arena monster hunter that runs in the
 browser, structured as a Japanese-inspired village hub — **Aokaze Village** —
@@ -15,8 +15,8 @@ and sound is WebAudio. All monsters, weapons, village, buddies and names are
 original; the structure takes style reference from the monster-hunting genre
 (village hub, wirebug-style silkbind, rideable buddies, endemic buff birds,
 monster riding) without copying any existing game's assets, monster designs,
-names, music or quest text. Not affiliated with any existing franchise. (Repo/folder name unchanged
-from its 8-bit origins; saves carry over — same localStorage key.)
+names, music or quest text. Not affiliated with any existing franchise. (The repo is now
+MHW. Saves still carry over because the localStorage key is unchanged.)
 
 ## The quests
 
@@ -318,14 +318,13 @@ python3 -m http.server 8000
 Any static server works (`npx serve`, etc.). There is nothing to install, but the Three.js engine loads from the jsDelivr
 CDN, so playing requires internet access (and WebGL).
 
-## Deploy (GitHub Pages)
+## Hosting (Cloudflare Workers)
 
-`.github/workflows/pages.yml` deploys the repo root to GitHub Pages on every
-push to `main` (it also runs the smoke tests first). One-time setup in the
-repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-Then push to `main` and watch the Actions tab. (Live at
-https://ath1t.github.io/8bit-monster-hunter/ — every push to `main`
-redeploys after running the smoke tests.)
+The Cloudflare Worker `mhw` serves this repo's `main` branch from raw GitHub
+(`https://raw.githubusercontent.com/ath1t/MHW/main`) with a ~5 minute cache,
+so pushes to `main` go live automatically. Live at
+https://mhw.ath1t.workers.dev/. Source is in `cloudflare/worker.js`;
+`cloudflare/wrangler.toml` is the config for redeploying the Worker.
 
 ## Saving
 
@@ -342,7 +341,8 @@ instead, so progress does not carry between the two versions.
 index.html                  Game shell, modern UI, Three.js 3D scene/models/animation, AI, input, audio
 game-logic.js               Pure game logic (ES module, no DOM) — shared by game + tests
 tests/smoke.mjs             Node smoke tests for the logic module
-.github/workflows/pages.yml GitHub Pages deployment (+ tests) on push to main
+cloudflare/worker.js        Worker `mhw`: serves main from raw GitHub, sets MIME types
+cloudflare/wrangler.toml    Wrangler config (name mhw) to redeploy the Worker
 ```
 
 ## Tests
