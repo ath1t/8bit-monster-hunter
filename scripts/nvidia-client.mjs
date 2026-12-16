@@ -2,15 +2,106 @@
  * Minimal NVIDIA NIM client (OpenAI-compatible).
  * Base: https://integrate.api.nvidia.com/v1
  * Key:  NVIDIA_API_KEY from build.nvidia.com (starts with nvapi-)
+ *
+ * Hosted endpoints may return HTTP 202 with NVCF-REQID; we poll
+ * https://api.nvcf.nvidia.com/v2/nvcf/pexec/status/{reqId} until 200.
  */
 export const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
+export const NVCF_STATUS_URL = 'https://api.nvcf.nvidia.com/v2/nvcf/pexec/status';
 /** Compact hosted chat model (llama-3.1-8b-instruct free endpoint is retired). */
 export const DEFAULT_MODEL = 'nvidia/nemotron-3.5-bolt-e4b';
+
+const DEFAULT_POLL_INTERVAL_MS = 500;
+const DEFAULT_POLL_TIMEOUT_MS = 60_000;
 
 export function getApiKey() {
   // Prefer NVIDIA_API_KEY; also accept NVIDIA (common App Secrets short name).
   const key = process.env.NVIDIA_API_KEY?.trim() || process.env.NVIDIA?.trim();
   return key || null;
+}
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(Object.assign(new Error('Aborted'), { code: 'ABORTED' }));
+      return;
+    }
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(t);
+      reject(Object.assign(new Error('Aborted'), { code: 'ABORTED' }));
+    }, { once: true });
+  });
+}
+
+function parseJsonBody(text) {
+  try { return text ? JSON.parse(text) : null; }
+  catch { return { raw: text }; }
+}
+
+function headerGet(res, name) {
+  return res.headers.get(name) || res.headers.get(name.toLowerCase());
+}
+
+function httpError(data, status, fallback) {
+  const err = new Error(data?.error?.message || data?.detail || fallback || `NVIDIA API HTTP ${status}`);
+  err.code = status === 202 ? 'PENDING' : 'HTTP_ERROR';
+  err.status = status;
+  err.body = data;
+  return err;
+}
+
+/**
+ * Poll NVCF until the invocation completes (200) or times out.
+ * @param {string} requestId
+ * @param {string} apiKey
+ * @param {{ signal?: AbortSignal, pollIntervalMs?: number, pollTimeoutMs?: number }} [opts]
+ */
+export async function pollNvcfStatus(requestId, apiKey, {
+  signal,
+  pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
+  pollTimeoutMs = DEFAULT_POLL_TIMEOUT_MS,
+} = {}) {
+  if (!requestId) {
+    throw Object.assign(new Error('NVIDIA returned HTTP 202 without NVCF-REQID'), { code: 'MISSING_REQID' });
+  }
+  const url = `${NVCF_STATUS_URL}/${encodeURIComponent(requestId)}`;
+  const deadline = Date.now() + pollTimeoutMs;
+
+  while (true) {
+    await sleep(pollIntervalMs, signal);
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: 'application/json',
+      },
+      signal,
+    });
+    const text = await res.text();
+    const data = parseJsonBody(text);
+
+    if (res.status === 202) {
+      if (Date.now() >= deadline) {
+        throw Object.assign(
+          new Error(`NVIDIA poll timed out after ${pollTimeoutMs}ms (req ${requestId})`),
+          { code: 'POLL_TIMEOUT', status: 202, body: data },
+        );
+      }
+      continue;
+    }
+
+    if (!res.ok) throw httpError(data, res.status);
+
+    if (!data?.choices?.[0]?.message) {
+      throw Object.assign(new Error('NVIDIA API returned no completion choices'), {
+        code: 'EMPTY_COMPLETION',
+        status: res.status,
+        body: data,
+      });
+    }
+    return data;
+  }
 }
 
 /**
@@ -21,6 +112,8 @@ export function getApiKey() {
  * @param {number} [opts.temperature]
  * @param {string} [opts.apiKey]
  * @param {AbortSignal} [opts.signal]
+ * @param {number} [opts.pollIntervalMs]
+ * @param {number} [opts.pollTimeoutMs]
  */
 export async function chatCompletions({
   messages,
@@ -29,6 +122,8 @@ export async function chatCompletions({
   temperature = 0.2,
   apiKey = getApiKey(),
   signal,
+  pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
+  pollTimeoutMs = DEFAULT_POLL_TIMEOUT_MS,
 } = {}) {
   if (!apiKey) {
     const err = new Error('NVIDIA_API_KEY is not set');
@@ -46,33 +141,21 @@ export async function chatCompletions({
     signal,
   });
   const text = await res.text();
-  let data;
-  try { data = text ? JSON.parse(text) : null; }
-  catch { data = { raw: text }; }
+  const data = parseJsonBody(text);
 
-  // 202 Accepted = still pending; res.ok is true but there is no completion yet.
   if (res.status === 202) {
-    const err = new Error(data?.error?.message || data?.detail || 'NVIDIA API response still pending (HTTP 202)');
-    err.code = 'PENDING';
-    err.status = 202;
-    err.body = data;
-    throw err;
+    const reqId = headerGet(res, 'NVCF-REQID');
+    return pollNvcfStatus(reqId, apiKey, { signal, pollIntervalMs, pollTimeoutMs });
   }
 
-  if (!res.ok) {
-    const err = new Error(data?.error?.message || data?.detail || `NVIDIA API HTTP ${res.status}`);
-    err.code = 'HTTP_ERROR';
-    err.status = res.status;
-    err.body = data;
-    throw err;
-  }
+  if (!res.ok) throw httpError(data, res.status);
 
   if (!data?.choices?.[0]?.message) {
-    const err = new Error('NVIDIA API returned no completion choices');
-    err.code = 'EMPTY_COMPLETION';
-    err.status = res.status;
-    err.body = data;
-    throw err;
+    throw Object.assign(new Error('NVIDIA API returned no completion choices'), {
+      code: 'EMPTY_COMPLETION',
+      status: res.status,
+      body: data,
+    });
   }
 
   return data;
