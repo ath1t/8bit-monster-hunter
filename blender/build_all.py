@@ -100,6 +100,70 @@ def cone(name, loc, radius, depth, mat, bone, rot=(0, 0, 0), verts=6):
     return ob
 
 
+def segment(name, a, b, r0, r1, mat, bone, verts=8):
+    """Tapered limb from point a to point b, skinned to one bone."""
+    a = Vector(a)
+    b = Vector(b)
+    mid = (a + b) / 2
+    direction = b - a
+    length = max(0.02, direction.length)
+    quat = direction.to_track_quat("Z", "Y")
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=verts, radius1=r0, radius2=r1, depth=length,
+        location=mid, rotation=quat.to_euler(),
+    )
+    ob = bpy.context.active_object
+    ob.name = name
+    _activate(ob)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    ob.data.materials.append(mat)
+    _flat(ob)
+    _group(ob, bone)
+    return ob
+
+
+def ellipsoid(name, loc, radii, mat, bone, segs=10):
+    bpy.ops.mesh.primitive_uv_sphere_add(
+        segments=segs, ring_count=max(5, segs // 2), radius=1.0, location=loc,
+    )
+    ob = bpy.context.active_object
+    ob.name = name
+    ob.scale = radii
+    _activate(ob)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    ob.data.materials.append(mat)
+    _flat(ob)
+    _group(ob, bone)
+    return ob
+
+
+def flat_blade(name, grip, tip, width, thickness, mat, bone):
+    """A flat blade whose grip sits on `grip`. Every vertex belongs to `bone` (the hand)."""
+    grip = Vector(grip)
+    tip = Vector(tip)
+    mid = (grip + tip) / 2
+    direction = tip - grip
+    length = max(0.05, direction.length)
+    quat = direction.to_track_quat("Z", "Y")
+    bpy.ops.mesh.primitive_cube_add(size=1, location=mid, rotation=quat.to_euler())
+    ob = bpy.context.active_object
+    ob.name = name
+    ob.scale = (width, thickness, length)
+    _activate(ob)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    ob.data.materials.append(mat)
+    _flat(ob)
+    _group(ob, bone)
+    return ob
+
+
+def bind(ob, arm):
+    mod = ob.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm
+    ob.parent = arm
+    return ob
+
+
 def cyl(name, loc, radius, depth, mat, bone, rot=(0, 0, 0), verts=7):
     bpy.ops.mesh.primitive_cylinder_add(
         vertices=verts, radius=radius, depth=depth, location=loc, rotation=rot
@@ -241,39 +305,51 @@ def anim_humanoid(arm):
     # Rotations are bone-local. On this rig, X swings limbs forward and back.
     # Kept modest so rigid parts stay joined at the joints.
     def idle(t):
-        s = wave(t) * 0.04
-        return {"Spine": (0.06 + s, 0, 0), "Head": (-0.05, 0, 0), "ArmL": (0.12, 0, 0), "ArmR": (0.12, 0, 0)}
+        s = wave(t) * 0.045
+        flap = wave(t, 3) * 0.35
+        return {
+            "Spine": (0.05 + s, 0, 0), "Head": (-0.06 + s * 0.4, 0, 0),
+            "ArmL": (0.18, 0, 0), "ArmR": (0.22, 0, 0),
+            "Thread": (flap, 0, 0),
+        }
 
     def run(t):
         s = wave(t)
+        flap = wave(t, 4) * 0.45
         return {
-            "Spine": (0.18, 0, 0),
-            "Head": (-0.06, 0, 0),
-            "ThighL": (0.7 * s, 0, 0),
-            "ThighR": (-0.7 * s, 0, 0),
-            "ShinL": (max(-s, 0) * 0.55, 0, 0),
-            "ShinR": (max(s, 0) * 0.55, 0, 0),
-            "ArmL": (-0.45 * s, 0, 0),
-            "ArmR": (0.45 * s, 0, 0),
+            "Spine": (0.22, 0, 0),
+            "Head": (-0.08, 0, 0),
+            "Hips": (0.06 * s, 0, 0),
+            "ThighL": (0.75 * s, 0, 0),
+            "ThighR": (-0.75 * s, 0, 0),
+            "ShinL": (max(-s, 0) * 0.7, 0, 0),
+            "ShinR": (max(s, 0) * 0.7, 0, 0),
+            "ArmL": (-0.55 * s, 0, 0),
+            "ArmR": (0.55 * s, 0, 0),
+            "Thread": (flap, 0, 0),
         }
 
     def attack(t):
-        swing = math.sin(t * math.pi)
-        return {
-            "Spine": (0.25 * swing, 0, 0),
-            "ArmR": (-0.4 + 1.1 * swing, 0, 0),
-            "ForeR": (0.25 * swing, 0, 0),
-            "ArmL": (0.2, 0, 0),
-            "Head": (-0.08, 0, 0),
-        }
+        # Anticipation, then the cut, then a short recover.
+        if t < 0.28:
+            u = math.sin((t / 0.28) * math.pi * 0.5)
+            return {"Spine": (-0.18 * u, 0, 0), "ArmR": (-0.95 * u, 0, 0), "ForeR": (-0.25 * u, 0, 0), "Head": (0.08 * u, 0, 0)}
+        if t < 0.55:
+            u = math.sin(((t - 0.28) / 0.27) * math.pi * 0.5)
+            return {"Spine": (-0.18 + 0.55 * u, 0, 0), "ArmR": (-0.95 + 1.7 * u, 0, 0), "ForeR": (-0.25 + 0.45 * u, 0, 0), "Head": (0.08 - 0.16 * u, 0, 0)}
+        u = (t - 0.55) / 0.45
+        return {"Spine": (0.37 * (1 - u), 0, 0), "ArmR": (0.75 * (1 - u), 0, 0), "ForeR": (0.2 * (1 - u), 0, 0)}
 
     def dodge(t):
         lean = math.sin(t * math.pi)
         return {"Spine": (0.55 * lean, 0, 0), "ThighL": (0.35 * lean, 0, 0), "ThighR": (0.2 * lean, 0, 0), "Head": (-0.15 * lean, 0, 0)}
 
     def silk(t):
-        rise = math.sin(t * math.pi)
-        return {"Spine": (-0.2 * rise, 0, 0), "ArmR": (-1.1 * rise, 0, 0), "ArmL": (-0.6 * rise, 0, 0), "Head": (-0.25 * rise, 0, 0)}
+        rise = math.sin(min(1, t / 0.72) * math.pi)
+        return {
+            "Spine": (-0.28 * rise, 0, 0), "ArmR": (-1.25 * rise, 0, 0), "ArmL": (-1.05 * rise, 0, 0),
+            "Head": (-0.3 * rise, 0, 0), "Thread": (0.8 * rise, 0, 0),
+        }
 
     def death(t):
         k = t
@@ -346,14 +422,18 @@ def anim_quad(arm, attack_bone="Head"):
 
 def anim_spider(arm):
     def idle(t):
-        s = wave(t) * 0.04
-        pose = {"Body": (0, 0, s), "Head": (0.1 + s, 0, 0)}
+        s = wave(t) * 0.05
+        pose = {"Body": (0, 0, s), "Head": (0.08 + s, 0, 0)}
+        for i in range(8):
+            pose[f"Leg{i}"] = (0.08 * wave(t, 1, i * 0.1), 0, 0)
         return pose
 
     def run(t):
-        pose = {"Body": (0.05, 0, 0.05 * wave(t, 2))}
+        pose = {"Body": (0.04, 0, 0.06 * wave(t, 2)), "Head": (0.08 * wave(t), 0, 0)}
         for i in range(8):
-            pose[f"Leg{i}"] = (0.45 * wave(t, 1, i * 0.13), 0, 0)
+            s = wave(t, 1, i * 0.12)
+            pose[f"Leg{i}"] = (0.55 * s, 0, 0)
+            pose[f"Shin{i}"] = (0.4 * max(-s, 0), 0, 0)
         return pose
 
     def attack(t):
@@ -418,8 +498,11 @@ HUMANOID_BONES = [
     ("Head", (0, -0.04, 1.56), (0, -0.08, 1.80), "Chest"),
     ("ArmL", (-0.20, -0.04, 1.48), (-0.46, -0.06, 1.26), "Chest"),
     ("ForeL", (-0.46, -0.06, 1.26), (-0.62, -0.12, 1.08), "ArmL"),
+    ("HandL", (-0.62, -0.12, 1.08), (-0.70, -0.30, 0.98), "ForeL"),
+    ("Thread", (-0.50, -0.16, 1.22), (-0.50, -0.34, 1.38), "ForeL"),
     ("ArmR", (0.20, -0.04, 1.48), (0.46, -0.06, 1.26), "Chest"),
     ("ForeR", (0.46, -0.06, 1.26), (0.62, -0.12, 1.08), "ArmR"),
+    ("HandR", (0.62, -0.12, 1.08), (0.72, -0.32, 0.98), "ForeR"),
     ("ThighL", (-0.10, 0.0, 0.96), (-0.12, 0.02, 0.50), "Hips"),
     ("ShinL", (-0.12, 0.02, 0.50), (-0.12, -0.02, 0.04), "ThighL"),
     ("ThighR", (0.10, 0.0, 0.96), (0.12, 0.02, 0.50), "Hips"),
@@ -441,50 +524,59 @@ def build_humanoid(name, palette, export_path=None, do_reset=True, weapons=False
     eye = material(f"{name}Eye", EYE, 0.3, 0.0)
     parts = []
     P = parts.append
-    P(cube("Hips", (0, 0, 0.98), (0.34, 0.18, 0.20), dark, "Hips"))
-    P(cube("Haori", (0, 0.02, 0.78), (0.40, 0.16, 0.28), cloth, "Hips"))
-    P(cube("Torso", (0, -0.02, 1.28), (0.40, 0.22, 0.40), cloth, "Spine"))
-    P(cube("Chest", (0, -0.12, 1.32), (0.30, 0.08, 0.22), brass, "Chest"))
-    P(cube("Belt", (0, -0.06, 1.08), (0.36, 0.16, 0.08), brass, "Hips"))
-    P(ball("Head", (0, -0.06, 1.66), 0.15, skin, "Head", 8))
-    P(ball("Hood", (0, 0.02, 1.70), 0.17, dark, "Head", 8))
-    P(cube("Hair", (0, 0.00, 1.80), (0.16, 0.16, 0.08), hair, "Head"))
-    P(ball("EyeL", (-0.05, -0.16, 1.68), 0.028, eye, "Head", 6))
-    P(ball("EyeR", (0.05, -0.16, 1.68), 0.028, eye, "Head", 6))
-    P(cube("Scarf", (0, -0.10, 1.50), (0.28, 0.10, 0.08), scarf_m, "Chest"))
-    P(cube("ScarfTail", (0.10, -0.08, 1.28), (0.08, 0.06, 0.28), scarf_m, "Spine"))
-    P(cube("ArmL", (-0.32, -0.05, 1.38), (0.22, 0.12, 0.14), cloth, "ArmL"))
-    P(cube("ForeL", (-0.52, -0.08, 1.16), (0.18, 0.11, 0.12), skin, "ForeL"))
-    P(cube("ArmR", (0.32, -0.05, 1.38), (0.22, 0.12, 0.14), cloth, "ArmR"))
-    P(cube("ForeR", (0.52, -0.08, 1.16), (0.18, 0.11, 0.12), skin, "ForeR"))
-    P(cube("ThighL", (-0.11, 0.01, 0.72), (0.13, 0.13, 0.36), dark, "ThighL"))
-    P(cube("ShinL", (-0.12, 0.0, 0.28), (0.12, 0.12, 0.32), cloth, "ShinL"))
-    P(cube("BootL", (-0.12, -0.04, 0.07), (0.13, 0.18, 0.10), bone, "ShinL"))
-    P(cube("ThighR", (0.11, 0.01, 0.72), (0.13, 0.13, 0.36), dark, "ThighR"))
-    P(cube("ShinR", (0.12, 0.0, 0.28), (0.12, 0.12, 0.32), cloth, "ShinR"))
-    P(cube("BootR", (0.12, -0.04, 0.07), (0.13, 0.18, 0.10), bone, "ShinR"))
+    # Rounded torso and limbs. Each piece is skinned to the bone it hangs from.
+    P(ellipsoid("Hips", (0, 0, 0.98), (0.16, 0.11, 0.11), dark, "Hips"))
+    P(segment("ThighL", (-0.10, 0.0, 0.96), (-0.12, 0.02, 0.50), 0.09, 0.07, dark, "ThighL"))
+    P(segment("ShinL", (-0.12, 0.02, 0.50), (-0.12, -0.02, 0.08), 0.065, 0.05, cloth, "ShinL"))
+    P(ellipsoid("BootL", (-0.12, -0.05, 0.06), (0.07, 0.11, 0.05), bone, "ShinL", 8))
+    P(segment("ThighR", (0.10, 0.0, 0.96), (0.12, 0.02, 0.50), 0.09, 0.07, dark, "ThighR"))
+    P(segment("ShinR", (0.12, 0.02, 0.50), (0.12, -0.02, 0.08), 0.065, 0.05, cloth, "ShinR"))
+    P(ellipsoid("BootR", (0.12, -0.05, 0.06), (0.07, 0.11, 0.05), bone, "ShinR", 8))
+    P(segment("Torso", (0, -0.02, 1.14), (0, -0.04, 1.48), 0.16, 0.20, cloth, "Spine"))
+    P(ellipsoid("Chest", (0, -0.10, 1.36), (0.15, 0.06, 0.12), brass, "Chest", 8))
+    P(ellipsoid("PauldronL", (-0.22, -0.04, 1.48), (0.08, 0.07, 0.07), brass, "Chest", 8))
+    P(ellipsoid("PauldronR", (0.22, -0.04, 1.48), (0.08, 0.07, 0.07), brass, "Chest", 8))
+    P(cube("Belt", (0, -0.06, 1.08), (0.30, 0.12, 0.06), brass, "Hips"))
+    P(cube("Haori", (0, 0.06, 0.86), (0.28, 0.08, 0.32), cloth, "Hips"))
+    P(ellipsoid("Head", (0, -0.06, 1.66), (0.13, 0.14, 0.15), skin, "Head"))
+    P(ellipsoid("Hood", (0, 0.02, 1.72), (0.15, 0.15, 0.13), dark, "Head", 8))
+    P(ellipsoid("Hair", (0, 0.0, 1.82), (0.10, 0.10, 0.05), hair, "Head", 8))
+    P(ball("EyeL", (-0.045, -0.16, 1.68), 0.022, eye, "Head", 6))
+    P(ball("EyeR", (0.045, -0.16, 1.68), 0.022, eye, "Head", 6))
+    P(cube("Brow", (0, -0.15, 1.73), (0.12, 0.03, 0.025), hair, "Head"))
+    P(cube("Scarf", (0, -0.12, 1.50), (0.22, 0.08, 0.06), scarf_m, "Chest"))
+    P(cube("ScarfTail", (0.12, -0.06, 1.28), (0.06, 0.04, 0.26), scarf_m, "Spine"))
+    P(segment("ArmL", (-0.20, -0.04, 1.48), (-0.46, -0.06, 1.26), 0.07, 0.055, cloth, "ArmL"))
+    P(segment("ForeL", (-0.46, -0.06, 1.26), (-0.62, -0.12, 1.08), 0.055, 0.045, skin, "ForeL"))
+    P(ellipsoid("FistL", (-0.66, -0.18, 1.04), (0.045, 0.05, 0.04), skin, "HandL", 6))
+    P(segment("ArmR", (0.20, -0.04, 1.48), (0.46, -0.06, 1.26), 0.07, 0.055, cloth, "ArmR"))
+    P(segment("ForeR", (0.46, -0.06, 1.26), (0.62, -0.12, 1.08), 0.055, 0.045, skin, "ForeR"))
+    P(ellipsoid("FistR", (0.66, -0.18, 1.04), (0.045, 0.05, 0.04), skin, "HandR", 6))
+    # Threadling: a small silk-wasp riding the off forearm.
+    silk_c = material(f"{name}Thread", (0.86, 0.55, 0.22), 0.4, 0.1, 0.35)
+    wing_c = material(f"{name}Wing", (0.92, 0.78, 0.55), 0.3, 0.0, 0.2)
+    P(ellipsoid("ThreadBody", (-0.50, -0.18, 1.24), (0.035, 0.055, 0.03), silk_c, "Thread", 6))
+    P(cube("ThreadWingL", (-0.56, -0.18, 1.28), (0.07, 0.02, 0.035), wing_c, "Thread"))
+    P(cube("ThreadWingR", (-0.44, -0.18, 1.28), (0.07, 0.02, 0.035), wing_c, "Thread"))
     if smith:
-        P(cube("Apron", (0, -0.14, 1.05), (0.34, 0.06, 0.46), (material(f"{name}Apron", (0.35, 0.22, 0.14), 0.7)), "Spine"))
-        hammer = loose_mesh("Hammer", (0.62, -0.2, 1.05), (0.08, 0.08, 0.55), steel)
-        hammer.parent = None
+        P(cube("Apron", (0, -0.14, 1.05), (0.30, 0.05, 0.42), material(f"{name}Apron", (0.35, 0.22, 0.14), 0.7), "Spine"))
     if scroll:
-        P(cube("Scroll", (0.18, -0.2, 1.2), (0.16, 0.04, 0.10), bone, "ForeL"))
+        P(cube("Scroll", (-0.55, -0.22, 1.12), (0.05, 0.12, 0.05), bone, "HandL"))
     arm = make_armature(name, HUMANOID_BONES)
     join_skin(parts, arm)
+    grip = Vector((0.66, -0.20, 1.02))
     if weapons:
-        blade = material(f"{name}Edge", (0.78, 0.82, 0.86), 0.25, 0.85)
-        wrap = material(f"{name}Wrap", (0.25, 0.18, 0.14), 0.6, 0.0)
-        long_b = loose_mesh("WeaponLong", (0.50, -0.18, 1.22), (0.04, 0.02, 0.95), blade, rot=(0.15, 0, 0.04))
-        long_h = loose_mesh("WeaponLongHilt", (0.50, -0.12, 0.78), (0.045, 0.04, 0.22), wrap)
-        cleave = loose_mesh("WeaponCleaver", (0.50, -0.16, 1.12), (0.14, 0.035, 0.85), blade, rot=(0.1, 0, 0.02))
-        fang_r = loose_mesh("WeaponFangR", (0.48, -0.14, 1.05), (0.03, 0.018, 0.48), blade)
-        fang_l = loose_mesh("WeaponFangL", (-0.48, -0.14, 1.05), (0.03, 0.018, 0.48), blade)
-        for w in (long_b, long_h, cleave, fang_r, fang_l):
-            w.parent = arm
-        if smith:
-            hammer.parent = arm
-    elif smith:
-        hammer.parent = arm
+        edge = material(f"{name}Edge", (0.82, 0.86, 0.90), 0.22, 0.82)
+        wrap = material(f"{name}Wrap", (0.28, 0.16, 0.12), 0.55, 0.0)
+        # Grip is the fist. The blade leaves the hand, so it rides every clip.
+        bind(flat_blade("WeaponLong", grip, grip + Vector((0.08, -0.22, 0.92)), 0.055, 0.018, edge, "HandR"), arm)
+        bind(flat_blade("WeaponLongHilt", grip + Vector((0, 0.02, -0.02)), grip + Vector((-0.02, 0.04, -0.16)), 0.04, 0.04, wrap, "HandR"), arm)
+        bind(flat_blade("WeaponCleaver", grip, grip + Vector((0.12, -0.16, 0.72)), 0.16, 0.028, edge, "HandR"), arm)
+        bind(flat_blade("WeaponFangR", grip, grip + Vector((0.04, -0.16, 0.42)), 0.04, 0.016, edge, "HandR"), arm)
+        lg = Vector((-0.66, -0.20, 1.02))
+        bind(flat_blade("WeaponFangL", lg, lg + Vector((-0.04, -0.16, 0.42)), 0.04, 0.016, edge, "HandL"), arm)
+    if smith:
+        bind(flat_blade("Hammer", grip, grip + Vector((0.02, -0.08, 0.48)), 0.07, 0.07, steel, "HandR"), arm)
     anim_humanoid(arm)
     if export_path:
         export_glb(export_path)
@@ -544,18 +636,18 @@ def build_cat(export_path=None, do_reset=True):
     bell = material("Bell", BRASS, 0.3, 0.7)
     parts = []
     P = parts.append
-    P(ball("Body", (0, 0.05, 0.28), 0.18, fur, "Body", 8))
-    P(cube("Belly", (0, 0.05, 0.22), (0.16, 0.22, 0.10), fur2, "Body"))
-    P(ball("Head", (0, -0.22, 0.36), 0.13, fur, "Head", 8))
-    P(cone("EarL", (-0.07, -0.20, 0.50), 0.04, 0.10, fur, "Head"))
-    P(cone("EarR", (0.07, -0.20, 0.50), 0.04, 0.10, fur, "Head"))
-    P(ball("EyeL", (-0.05, -0.32, 0.38), 0.025, eye, "Head", 6))
-    P(ball("EyeR", (0.05, -0.32, 0.38), 0.025, eye, "Head", 6))
-    P(cube("Scarf", (0, -0.16, 0.28), (0.16, 0.06, 0.05), scarf_m, "Head"))
-    P(ball("Bell", (0, -0.18, 0.22), 0.03, bell, "Head", 6))
-    P(cyl("Tail", (0, 0.32, 0.32), 0.025, 0.32, fur, "Tail", rot=(1.2, 0, 0)))
-    for side, bone, y in ((-1, "LegFL", -0.08), (1, "LegFR", -0.08), (-1, "LegBL", 0.16), (1, "LegBR", 0.16)):
-        P(cyl(bone, (side * 0.1, y, 0.12), 0.03, 0.16, fur, bone))
+    P(ellipsoid("Body", (0, 0.04, 0.28), (0.16, 0.22, 0.14), fur, "Body"))
+    P(ellipsoid("Belly", (0, 0.04, 0.22), (0.10, 0.16, 0.06), fur2, "Body", 8))
+    P(ellipsoid("Head", (0, -0.22, 0.36), (0.12, 0.13, 0.12), fur, "Head"))
+    P(cone("EarL", (-0.07, -0.20, 0.50), 0.035, 0.11, fur, "Head"))
+    P(cone("EarR", (0.07, -0.20, 0.50), 0.035, 0.11, fur, "Head"))
+    P(ball("EyeL", (-0.05, -0.32, 0.38), 0.028, eye, "Head", 6))
+    P(ball("EyeR", (0.05, -0.32, 0.38), 0.028, eye, "Head", 6))
+    P(cube("Scarf", (0, -0.16, 0.28), (0.14, 0.05, 0.04), scarf_m, "Head"))
+    P(ball("Bell", (0, -0.18, 0.22), 0.028, bell, "Head", 6))
+    P(segment("Tail", (0, 0.22, 0.32), (0, 0.48, 0.42), 0.03, 0.015, fur, "Tail"))
+    for side, bone, y in ((-1, "LegFL", -0.06), (1, "LegFR", -0.06), (-1, "LegBL", 0.16), (1, "LegBR", 0.16)):
+        P(segment(bone, (side * 0.08, y, 0.22), (side * 0.10, y, 0.04), 0.035, 0.025, fur, bone))
     arm = make_armature("Soot", quad_bones(0.55, 0.28, 0.34))
     join_skin(parts, arm)
     anim_quad(arm)
@@ -575,23 +667,20 @@ def build_dog(export_path=None, do_reset=True):
     nose = material("Nose", (0.1, 0.08, 0.08))
     parts = []
     P = parts.append
-    P(cube("Body", (0, 0.05, 0.62), (0.32, 0.85, 0.32), fur, "Body"))
-    P(cube("Chest", (0, -0.28, 0.58), (0.28, 0.30, 0.28), fur2, "Body"))
-    P(cube("Head", (0, -0.62, 0.72), (0.22, 0.32, 0.20), fur, "Head"))
-    P(cube("Snout", (0, -0.82, 0.66), (0.12, 0.18, 0.10), fur2, "Head"))
-    P(ball("Nose", (0, -0.92, 0.68), 0.04, nose, "Head", 6))
-    P(cube("EarL", (-0.1, -0.55, 0.92), (0.06, 0.08, 0.16), fur2, "Head"))
-    P(cube("EarR", (0.1, -0.55, 0.92), (0.06, 0.08, 0.16), fur2, "Head"))
-    P(ball("EyeL", (-0.08, -0.74, 0.78), 0.03, eye, "Head", 6))
-    P(ball("EyeR", (0.08, -0.74, 0.78), 0.03, eye, "Head", 6))
-    P(cube("Saddle", (0, 0.0, 0.80), (0.26, 0.36, 0.08), saddle, "Body"))
-    P(cube("Strap", (0, -0.15, 0.62), (0.34, 0.06, 0.08), brass, "Body"))
-    P(cyl("Tail", (0, 0.55, 0.75), 0.035, 0.40, fur, "Tail", rot=(1.0, 0, 0)))
-    for side, bone, y, z in (
-        (-1, "LegFL", -0.28, 0.32), (1, "LegFR", -0.28, 0.32),
-        (-1, "LegBL", 0.32, 0.34), (1, "LegBR", 0.32, 0.34),
-    ):
-        P(cube(bone, (side * 0.14, y, z), (0.08, 0.08, 0.40), fur2, bone))
+    P(ellipsoid("Body", (0, 0.05, 0.64), (0.18, 0.42, 0.18), fur, "Body"))
+    P(ellipsoid("Chest", (0, -0.32, 0.60), (0.16, 0.18, 0.16), fur2, "Body", 8))
+    P(ellipsoid("Head", (0, -0.62, 0.74), (0.12, 0.16, 0.12), fur, "Head"))
+    P(ellipsoid("Snout", (0, -0.82, 0.66), (0.07, 0.12, 0.07), fur2, "Head", 8))
+    P(ball("Nose", (0, -0.94, 0.66), 0.035, nose, "Head", 6))
+    P(ellipsoid("EarL", (-0.10, -0.55, 0.92), (0.03, 0.04, 0.08), fur2, "Head", 6))
+    P(ellipsoid("EarR", (0.10, -0.55, 0.92), (0.03, 0.04, 0.08), fur2, "Head", 6))
+    P(ball("EyeL", (-0.07, -0.72, 0.78), 0.028, eye, "Head", 6))
+    P(ball("EyeR", (0.07, -0.72, 0.78), 0.028, eye, "Head", 6))
+    P(ellipsoid("Saddle", (0, -0.02, 0.84), (0.14, 0.18, 0.04), saddle, "Body", 8))
+    P(cube("Strap", (0, -0.18, 0.62), (0.32, 0.04, 0.05), brass, "Body"))
+    P(segment("Tail", (0, 0.42, 0.70), (0, 0.78, 0.88), 0.035, 0.018, fur, "Tail"))
+    for side, bone, y in ((-1, "LegFL", -0.28), (1, "LegFR", -0.28), (-1, "LegBL", 0.30), (1, "LegBR", 0.30)):
+        P(segment(bone, (side * 0.12, y, 0.52), (side * 0.14, y, 0.04), 0.055, 0.04, fur2, bone))
     arm = make_armature("Bramble", quad_bones(1.15, 0.62, 0.7))
     join_skin(parts, arm)
     anim_quad(arm)
@@ -611,22 +700,22 @@ def build_tuskbane(export_path=None, do_reset=True):
     hoof = material("Hoof", (0.12, 0.1, 0.09))
     parts = []
     P = parts.append
-    P(cube("Body", (0, 0.05, 0.72), (0.7, 1.45, 0.62), hide, "Body"))
-    P(cube("Shoulder", (0, -0.35, 0.85), (0.78, 0.55, 0.5), dark, "Body"))
-    P(cube("Head", (0, -1.05, 0.78), (0.42, 0.5, 0.36), hide, "Head"))
-    P(cube("Snout", (0, -1.38, 0.68), (0.28, 0.32, 0.22), dark, "Head"))
-    P(cone("TuskL", (-0.12, -1.35, 0.55), 0.06, 0.42, ivory, "Head", rot=(1.9, 0.3, 0.4)))
-    P(cone("TuskR", (0.12, -1.35, 0.55), 0.06, 0.42, ivory, "Head", rot=(1.9, -0.3, -0.4)))
-    P(ball("EyeL", (-0.14, -1.2, 0.92), 0.045, eye, "Head", 6))
-    P(ball("EyeR", (0.14, -1.2, 0.92), 0.045, eye, "Head", 6))
-    P(cube("EarL", (-0.2, -0.85, 1.05), (0.08, 0.14, 0.16), dark, "Head"))
-    P(cube("EarR", (0.2, -0.85, 1.05), (0.08, 0.14, 0.16), dark, "Head"))
-    for i, y in enumerate((-0.15, 0.15, 0.45)):
-        P(cone(f"Bristle{i}", (0, y, 1.15), 0.08, 0.28, bristle, "Body"))
-    P(cone("Tail", (0, 0.9, 0.7), 0.06, 0.28, dark, "Tail", rot=(1.4, 0, 0)))
-    for side, bone, y in ((-1, "LegFL", -0.4), (1, "LegFR", -0.4), (-1, "LegBL", 0.5), (1, "LegBR", 0.5)):
-        P(cube(bone, (side * 0.26, y, 0.36), (0.14, 0.14, 0.5), dark, bone))
-        P(cube(bone + "H", (side * 0.26, y - 0.02, 0.06), (0.12, 0.16, 0.08), hoof, bone))
+    P(ellipsoid("Body", (0, 0.1, 0.78), (0.42, 0.72, 0.36), hide, "Body"))
+    P(ellipsoid("Shoulder", (0, -0.35, 0.88), (0.46, 0.32, 0.32), dark, "Body", 8))
+    P(ellipsoid("Head", (0, -0.95, 0.82), (0.24, 0.28, 0.20), hide, "Head"))
+    P(ellipsoid("Snout", (0, -1.28, 0.70), (0.16, 0.22, 0.13), dark, "Head", 8))
+    P(cone("TuskL", (-0.10, -1.28, 0.58), 0.045, 0.38, ivory, "Head", rot=(1.85, 0.25, 0.35)))
+    P(cone("TuskR", (0.10, -1.28, 0.58), 0.045, 0.38, ivory, "Head", rot=(1.85, -0.25, -0.35)))
+    P(ball("EyeL", (-0.12, -1.08, 0.96), 0.04, eye, "Head", 6))
+    P(ball("EyeR", (0.12, -1.08, 0.96), 0.04, eye, "Head", 6))
+    P(ellipsoid("EarL", (-0.18, -0.82, 1.05), (0.04, 0.06, 0.08), dark, "Head", 6))
+    P(ellipsoid("EarR", (0.18, -0.82, 1.05), (0.04, 0.06, 0.08), dark, "Head", 6))
+    for i, y in enumerate((-0.2, 0.05, 0.32, 0.55)):
+        P(cone(f"Bristle{i}", (0, y, 1.12), 0.055, 0.22 + (i % 2) * 0.06, bristle, "Body"))
+    P(segment("Tail", (0, 0.75, 0.72), (0, 1.15, 0.85), 0.06, 0.025, dark, "Tail"))
+    for side, bone, y in ((-1, "LegFL", -0.35), (1, "LegFR", -0.35), (-1, "LegBL", 0.45), (1, "LegBR", 0.45)):
+        P(segment(bone, (side * 0.22, y, 0.62), (side * 0.26, y, 0.06), 0.09, 0.06, dark, bone))
+        P(ellipsoid(bone + "H", (side * 0.26, y - 0.02, 0.05), (0.07, 0.09, 0.04), hoof, bone, 6))
     arm = make_armature("Tuskbane", quad_bones(1.7, 0.72, 0.82))
     join_skin(parts, arm)
     anim_quad(arm)
@@ -645,23 +734,27 @@ def build_spider(export_path=None, do_reset=True):
     parts = []
     P = parts.append
     bones = [("Root", (0, 0, 0.55), (0, -0.1, 0.55), None),
-             ("Body", (0, 0.15, 0.6), (0, -0.35, 0.62), "Root"),
-             ("Head", (0, -0.35, 0.55), (0, -0.7, 0.5), "Body")]
-    P(ball("Abdomen", (0, 0.35, 0.62), 0.48, moss, "Body", 8))
-    P(ball("Cephalo", (0, -0.25, 0.5), 0.28, ink, "Head", 8))
-    P(cone("FangL", (-0.08, -0.5, 0.38), 0.04, 0.22, fang, "Head", rot=(1.6, 0, 0.4)))
-    P(cone("FangR", (0.08, -0.5, 0.38), 0.04, 0.22, fang, "Head", rot=(1.6, 0, -0.4)))
+             ("Body", (0, 0.15, 0.62), (0, -0.25, 0.58), "Root"),
+             ("Head", (0, -0.25, 0.55), (0, -0.62, 0.48), "Body")]
+    P(ellipsoid("Abdomen", (0, 0.38, 0.66), (0.42, 0.50, 0.38), moss, "Body"))
+    P(ellipsoid("Cephalo", (0, -0.22, 0.50), (0.26, 0.28, 0.20), ink, "Head"))
+    P(cone("FangL", (-0.08, -0.48, 0.36), 0.035, 0.20, fang, "Head", rot=(1.55, 0, 0.35)))
+    P(cone("FangR", (0.08, -0.48, 0.36), 0.035, 0.20, fang, "Head", rot=(1.55, 0, -0.35)))
     for i in range(4):
-        P(ball(f"Eye{i}", (-0.09 + i * 0.06, -0.48, 0.62), 0.035, eye, "Head", 6))
+        P(ball(f"Eye{i}", (-0.09 + i * 0.06, -0.42, 0.64), 0.032, eye, "Head", 6))
     for i in range(8):
         side = -1 if i < 4 else 1
         idx = i % 4
-        y = -0.15 + idx * 0.22
-        x = side * 0.55
-        bone = f"Leg{i}"
-        bones.append((bone, (side * 0.25, y, 0.5), (x, y, 0.15), "Body"))
-        P(cyl(bone, (side * 0.55, y, 0.42), 0.055, 0.62, ink, bone, rot=(0.9, 1.15 * side, 0)))
-        P(ball(bone + "J", (side * 0.85, y, 0.18), 0.055, moss, bone, 5))
+        y = -0.05 + idx * 0.20
+        hip = (side * 0.22, y, 0.52)
+        knee = (side * 0.58, y + side * 0.04, 0.36)
+        foot = (side * 0.92, y + side * 0.02, 0.06)
+        upper, lower = f"Leg{i}", f"Shin{i}"
+        bones.append((upper, hip, knee, "Body"))
+        bones.append((lower, knee, foot, upper))
+        P(segment(upper, hip, knee, 0.045, 0.032, ink, upper, verts=6))
+        P(segment(lower, knee, foot, 0.032, 0.02, ink, lower, verts=6))
+        P(ball(lower + "J", knee, 0.04, moss, upper, 5))
     arm = make_armature("Silkreaver", bones)
     join_skin(parts, arm)
     anim_spider(arm)
@@ -695,11 +788,11 @@ def build_wyvern(export_path=None, do_reset=True):
     ]
     parts = []
     P = parts.append
-    P(cube("Hips", (0, 0.1, 0.95), (0.5, 0.45, 0.4), hide, "Hips"))
-    P(cube("Spine", (0, -0.3, 1.2), (0.48, 0.5, 0.42), hide, "Spine"))
-    P(cube("Chest", (0, -0.55, 1.42), (0.46, 0.4, 0.4), ember, "Chest"))
-    P(cube("Head", (0, -0.95, 1.55), (0.28, 0.5, 0.26), hide, "Head"))
-    P(cube("Jaw", (0, -1.05, 1.42), (0.22, 0.4, 0.1), hide, "Head"))
+    P(ellipsoid("Hips", (0, 0.12, 0.95), (0.26, 0.24, 0.22), hide, "Hips"))
+    P(ellipsoid("Spine", (0, -0.28, 1.22), (0.24, 0.26, 0.22), hide, "Spine"))
+    P(ellipsoid("Chest", (0, -0.52, 1.42), (0.24, 0.22, 0.20), ember, "Chest"))
+    P(ellipsoid("Head", (0, -0.95, 1.55), (0.14, 0.26, 0.13), hide, "Head"))
+    P(ellipsoid("Jaw", (0, -1.05, 1.42), (0.11, 0.20, 0.05), hide, "Head", 8))
     P(cone("Crest", (0, -0.75, 1.85), 0.08, 0.4, ember, "Head", rot=(0.4, 0, 0)))
     P(cone("HornL", (-0.12, -0.8, 1.7), 0.04, 0.28, horn, "Head", rot=(0.5, 0.4, 0)))
     P(cone("HornR", (0.12, -0.8, 1.7), 0.04, 0.28, horn, "Head", rot=(0.5, -0.4, 0)))
@@ -710,9 +803,9 @@ def build_wyvern(export_path=None, do_reset=True):
     P(cube("WingR", (0.8, -0.15, 1.48), (1.0, 0.55, 0.05), membrane, "WingR", rot=(0, -0.2, -0.3)))
     P(cube("ArmL", (-0.4, -0.5, 0.95), (0.12, 0.12, 0.45), hide, "ArmL"))
     P(cube("ArmR", (0.4, -0.5, 0.95), (0.12, 0.12, 0.45), hide, "ArmR"))
-    P(cube("ThighL", (-0.18, 0.05, 0.48), (0.14, 0.16, 0.7), hide, "ThighL"))
-    P(cube("ThighR", (0.18, 0.05, 0.48), (0.14, 0.16, 0.7), hide, "ThighR"))
-    P(cube("Tail", (0, 0.7, 0.8), (0.16, 0.7, 0.16), hide, "Tail"))
+    P(segment("ThighL", (-0.16, 0.08, 0.85), (-0.20, 0.06, 0.06), 0.09, 0.06, hide, "ThighL"))
+    P(segment("ThighR", (0.16, 0.08, 0.85), (0.20, 0.06, 0.06), 0.09, 0.06, hide, "ThighR"))
+    P(segment("Tail", (0, 0.32, 0.9), (0, 1.05, 0.62), 0.10, 0.04, hide, "Tail"))
     P(cone("TailTip", (0, 1.15, 0.7), 0.1, 0.35, ember, "Tail", rot=(1.57, 0, 0)))
     arm = make_armature("Embercrest", bones)
 
@@ -774,8 +867,8 @@ def build_serpent(export_path=None, do_reset=True):
         if i < 5:
             P(cone(f"Fin{i}", (0, y + 0.3, 0.42 + rad), 0.05, 0.22, fin, f"Seg{i}"))
     bones.append(("Head", (0, 0, 0.42), (0, -0.7, 0.55), "Seg0"))
-    P(cube("Head", (0, -0.35, 0.55), (0.36, 0.7, 0.32), hide, "Head"))
-    P(cube("Jaw", (0, -0.45, 0.4), (0.28, 0.5, 0.1), belly, "Head"))
+    P(ellipsoid("Head", (0, -0.32, 0.58), (0.18, 0.34, 0.16), hide, "Head"))
+    P(ellipsoid("Jaw", (0, -0.42, 0.44), (0.14, 0.24, 0.05), belly, "Head", 8))
     P(cone("HornL", (-0.12, -0.15, 0.78), 0.05, 0.4, horn, "Head", rot=(0.6, 0.5, 0)))
     P(cone("HornR", (0.12, -0.15, 0.78), 0.05, 0.4, horn, "Head", rot=(0.6, -0.5, 0)))
     P(ball("EyeL", (-0.12, -0.55, 0.66), 0.05, eye, "Head", 6))

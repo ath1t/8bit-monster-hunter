@@ -57,7 +57,9 @@ await page.screenshot({ path: `${OUT}/village.png` });
 await page.click('#btn-scrolls');
 await page.locator('#quest-cards button').first().click();
 await page.waitForFunction(() => window.__MHW.mode === 'hunt');
-await page.waitForTimeout(600);
+await page.keyboard.down('KeyW');
+await page.waitForTimeout(900);
+await page.keyboard.up('KeyW');
 await page.screenshot({ path: `${OUT}/hunt.png` });
 
 // Drive the hunter for ~30s: run toward the meadow and swing.

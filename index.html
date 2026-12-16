@@ -111,9 +111,13 @@
     position: absolute; inset: 0; pointer-events: none;
     padding: calc(8px + var(--safe-t)) calc(10px + var(--safe-r)) calc(8px + var(--safe-b)) calc(10px + var(--safe-l));
   }
-  .bars { width: min(280px, 42vw); display: flex; flex-direction: column; gap: 4px; }
-  .bar { height: 8px; background: rgba(0,0,0,0.45); border: 1px solid rgba(243,234,216,0.2); }
-  .bar > i { display: block; height: 100%; width: 100%; transform-origin: left center; }
+  .bars {
+    width: min(240px, 38vw); display: flex; flex-direction: column; gap: 5px;
+    background: rgba(12, 14, 20, 0.45); border: 1px solid var(--line);
+    padding: 8px 10px 7px; border-radius: 6px;
+  }
+  .bar { height: 9px; background: rgba(0,0,0,0.55); border-radius: 99px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 100%; transform-origin: left center; border-radius: 99px; }
   .hp > i { background: var(--red); }
   .stam > i { background: var(--gold); }
   .sharp > i { background: var(--moss); }
@@ -133,7 +137,7 @@
     display: flex; gap: 8px; align-items: center; background: var(--panel);
     border: 1px solid var(--line); padding: 6px 8px; min-width: 180px;
   }
-  .monster img { width: 48px; height: 48px; object-fit: cover; }
+  .monster img { width: 58px; height: 58px; object-fit: cover; border-radius: 4px; background: #1c1814; }
   .monster b { display: block; letter-spacing: 0.06em; }
   .monster .status { color: var(--gold); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
   .minimap {
@@ -179,11 +183,15 @@
     display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; justify-items: center;
   }
   .skills button, .mini button {
-    width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--line);
-    background: rgba(16,18,26,0.55); color: var(--paper); position: relative; overflow: hidden;
-    letter-spacing: 0.04em; font-size: 0.68rem; text-transform: uppercase;
+    width: 68px; height: 68px; border-radius: 50%; border: 1px solid rgba(243,234,216,0.35);
+    background: rgba(16,18,26,0.72); color: var(--paper); position: relative; overflow: hidden;
+    letter-spacing: 0.06em; font-size: 0.68rem; text-transform: uppercase;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.28);
   }
-  .skills button.big { width: 78px; height: 78px; background: rgba(225,90,58,0.88); color: #1c0d0a; border: none; font-size: 0.78rem; }
+  .skills button.big {
+    width: 84px; height: 84px; background: #e15a3a; color: #1c0d0a; border: none;
+    font-size: 0.78rem; font-weight: 650;
+  }
   .skills button .sweep {
     position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
     background: conic-gradient(rgba(0,0,0,0.55) var(--p, 0%), transparent 0);

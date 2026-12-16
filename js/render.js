@@ -23,12 +23,6 @@ const FILES = {
 const RIDE_LIFT = { tuskbane: 0.95, silkreaver: 0.85, embercrest: 1.45, stormspine: 0.7 };
 const ONCE = new Set(['Attack', 'Dodge', 'Silk', 'Death', 'Cast', 'Sharpen', 'Charge']);
 
-function bone(root, name) {
-  let found = null;
-  root.traverse(o => { if (o.name === name && (o.isBone || o.type === 'Bone')) found = o; });
-  return found;
-}
-
 function prepMaterials(root) {
   root.traverse(o => {
     if (!o.isMesh) return;
@@ -52,17 +46,13 @@ function makeActor(gltf) {
   const clips = {};
   for (const clip of gltf.animations) clips[clip.name] = clip;
   const actor = { root, mixer, clips, action: null, current: '', swingId: -1 };
-  const handR = bone(root, 'ForeR');
-  const handL = bone(root, 'ForeL');
-  const grab = (name, hand) => {
-    const w = root.getObjectByName(name);
-    if (w && hand) hand.attach(w);
-    return w;
-  };
+  // Weapons are skinned to the hand bones in the GLB. Reparenting them
+  // would pull the grip back out of the fist.
+  const grab = (name) => root.getObjectByName(name);
   actor.weapons = {
-    longblade: [grab('WeaponLong', handR), grab('WeaponLongHilt', handR)].filter(Boolean),
-    cleaver: [grab('WeaponCleaver', handR)].filter(Boolean),
-    fangs: [grab('WeaponFangR', handR), grab('WeaponFangL', handL)].filter(Boolean),
+    longblade: [grab('WeaponLong'), grab('WeaponLongHilt')].filter(Boolean),
+    cleaver: [grab('WeaponCleaver')].filter(Boolean),
+    fangs: [grab('WeaponFangR'), grab('WeaponFangL')].filter(Boolean),
   };
   return actor;
 }
@@ -77,8 +67,8 @@ function play(actor, name, restart) {
   next.enabled = true;
   next.clampWhenFinished = true;
   next.setLoop(ONCE.has(name) ? THREE.LoopOnce : THREE.LoopRepeat, ONCE.has(name) ? 1 : Infinity);
-  next.fadeIn(0.1).play();
-  if (actor.action && actor.action !== next) actor.action.fadeOut(0.1);
+  next.fadeIn(0.18).play();
+  if (actor.action && actor.action !== next) actor.action.fadeOut(0.18);
   actor.action = next;
   actor.current = name;
 }
@@ -114,17 +104,25 @@ function fallbackActor(color, tall) {
 }
 
 function groundColor(x, z, h, slope) {
-  if (h < 0.02) return [0.16, 0.28, 0.27];
-  if (slope > 1.05) return [0.38, 0.32, 0.26];
-  if (h > 5.2) return [0.42, 0.44, 0.40];
-  if (h > 2.4) return [0.45, 0.36, 0.26];
-  if (x > 12 && z < 22 && z > -8) return [0.20, 0.38, 0.22];
-  return [0.36, 0.52, 0.28];
+  const speckle = Math.sin(x * 1.7) * Math.cos(z * 1.3) * 0.04 + Math.sin((x + z) * 0.45) * 0.03;
+  // A worn track from camp through the middle of the valley.
+  const path = Math.abs(x * 0.15 + Math.sin(z * 0.12) * 4) < 1.6 && z < 44 && z > -20;
+  let c;
+  if (h < 0.02) c = [0.12, 0.32, 0.30];
+  else if (slope > 1.05) c = [0.42, 0.36, 0.30];
+  else if (h > 5.2) c = [0.48, 0.50, 0.46];
+  else if (h > 2.4) c = [0.50, 0.40, 0.28];
+  else if (path) c = [0.46, 0.38, 0.24];
+  else if (x > 12 && z < 22 && z > -8) c = [0.18, 0.40, 0.22];
+  else c = [0.34, 0.55, 0.26];
+  return [c[0] + speckle, c[1] + speckle * 0.8, c[2] + speckle * 0.5];
 }
 
 export async function createView(canvas, { onProgress } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setClearColor(0xc5d2c2, 1);
@@ -133,9 +131,12 @@ export async function createView(canvas, { onProgress } = {}) {
   scene.fog = new THREE.Fog(0xc5d2c2, 22, 62);
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 140);
 
-  const hemi = new THREE.HemisphereLight(0xd5e2ee, 0x3d4a32, 0.9);
+  const hemi = new THREE.HemisphereLight(0xc9d8ea, 0x3e5334, 0.72);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff3df, 1.2);
+  const sun = new THREE.DirectionalLight(0xfff1d2, 1.45);
+  const rim = new THREE.DirectionalLight(0x7ea0c4, 0.38);
+  rim.position.set(-12, 8, -6);
+  scene.add(rim);
   sun.position.set(14, 22, 10);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -531,26 +532,33 @@ function buildTerrain(rift) {
 }
 
 function buildScatter(rift) {
-  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5c4632 });
-  const leafMat = new THREE.MeshLambertMaterial({ color: 0x3f6b3a });
-  const rockMat = new THREE.MeshLambertMaterial({ color: 0x6d675f });
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.18, 1.1, 5), trunkMat, TREES.length);
-  const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(0.72, 1.7, 6), leafMat, TREES.length);
-  trunks.castShadow = true;
-  leaves.castShadow = true;
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5a4030 });
+  const leafMat = new THREE.MeshLambertMaterial({ color: 0x2f6a38 });
+  const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x4e8a48 });
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0x6a645c });
+  const n = TREES.length;
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.16, 1.3, 6), trunkMat, n);
+  const leaves = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.62, 0), leafMat, n);
+  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 0), leafMat2, n);
+  trunks.castShadow = leaves.castShadow = crowns.castShadow = true;
   const d = new THREE.Object3D();
   TREES.forEach((t, i) => {
     const y = terrainHeight(t.x, t.z);
-    d.position.set(t.x, y + 0.55 * t.s, t.z);
-    d.scale.setScalar(t.s);
+    d.position.set(t.x, y + 0.65 * t.s, t.z);
+    d.scale.set(t.s, t.s * (0.85 + (i % 3) * 0.12), t.s);
     d.rotation.set(0, t.rot, 0);
     d.updateMatrix();
     trunks.setMatrixAt(i, d.matrix);
-    d.position.set(t.x, y + 1.45 * t.s, t.z);
+    d.position.set(t.x, y + 1.55 * t.s, t.z);
+    d.scale.setScalar(t.s * 1.15);
     d.updateMatrix();
     leaves.setMatrixAt(i, d.matrix);
+    d.position.set(t.x + 0.15, y + 2.05 * t.s, t.z - 0.1);
+    d.scale.setScalar(t.s * 0.85);
+    d.updateMatrix();
+    crowns.setMatrixAt(i, d.matrix);
   });
-  rift.add(trunks, leaves);
+  rift.add(trunks, leaves, crowns);
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), rockMat, ROCKS.length);
   rocks.castShadow = true;
   rocks.receiveShadow = true;
@@ -563,28 +571,45 @@ function buildScatter(rift) {
     rocks.setMatrixAt(i, d.matrix);
   });
   rift.add(rocks);
-  // Tall-grass cards. Cheap, and they mark the crouch spots.
-  const grass = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(0.45, 0.7),
-    new THREE.MeshLambertMaterial({ color: 0x6a9a48, side: THREE.DoubleSide }),
-    160,
-  );
+  const tuft = new THREE.PlaneGeometry(0.16, 0.48);
+  const grassMat = new THREE.MeshLambertMaterial({ color: 0x6ea85a, side: THREE.DoubleSide });
+  const grassA = new THREE.InstancedMesh(tuft, grassMat, 160);
+  const grassB = new THREE.InstancedMesh(tuft, grassMat, 160);
   let gi = 0;
   for (const g of GRASS) {
     for (let k = 0; k < 28 && gi < 160; k++, gi++) {
-      const a = Math.random() * Math.PI * 2;
+      const ang = Math.random() * Math.PI * 2;
       const rad = Math.random() * g.r;
-      const x = g.x + Math.cos(a) * rad;
-      const z = g.z + Math.sin(a) * rad;
-      d.position.set(x, terrainHeight(x, z) + 0.28, z);
-      d.scale.set(0.45, 0.7 + Math.random() * 0.4, 1);
-      d.rotation.set(0, Math.random() * Math.PI, 0);
+      const x = g.x + Math.cos(ang) * rad;
+      const z = g.z + Math.sin(ang) * rad;
+      const s = 0.75 + Math.random() * 0.6;
+      d.position.set(x, terrainHeight(x, z) + 0.2, z);
+      d.scale.setScalar(s);
+      d.rotation.set(0, ang, 0);
       d.updateMatrix();
-      grass.setMatrixAt(gi, d.matrix);
+      grassA.setMatrixAt(gi, d.matrix);
+      d.rotation.y += Math.PI / 2;
+      d.updateMatrix();
+      grassB.setMatrixAt(gi, d.matrix);
     }
   }
-  grass.count = gi;
-  rift.add(grass);
+  grassA.count = grassB.count = gi;
+  rift.add(grassA, grassB);
+  const flowers = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.08, 5, 4),
+    new THREE.MeshLambertMaterial({ color: 0xe7c56a }),
+    70,
+  );
+  for (let i = 0; i < 70; i++) {
+    const x = (Math.random() * 2 - 1) * 40;
+    const z = (Math.random() * 2 - 1) * 36;
+    d.position.set(x, terrainHeight(x, z) + 0.1, z);
+    d.scale.setScalar(0.6 + Math.random());
+    d.rotation.set(0, 0, 0);
+    d.updateMatrix();
+    flowers.setMatrixAt(i, d.matrix);
+  }
+  rift.add(flowers);
 }
 
 function buildCamp(rift) {
@@ -604,28 +629,70 @@ function buildCamp(rift) {
 }
 
 function buildVillage(village) {
-  const wood = new THREE.MeshLambertMaterial({ color: 0x6d5136 });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x241c18 });
-  const cloth = new THREE.MeshLambertMaterial({ color: 0xc24b38 });
-  const paper = new THREE.MeshLambertMaterial({ color: 0xe7dcc4 });
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.4, 0.35, 8), wood);
-  deck.position.y = 0.15;
+  const wood = new THREE.MeshLambertMaterial({ color: 0x6a4e34 });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x2a221c });
+  const cloth = new THREE.MeshLambertMaterial({ color: 0xc24b38, side: THREE.DoubleSide });
+  const paper = new THREE.MeshLambertMaterial({ color: 0xe6d7b8 });
+  const stone = new THREE.MeshLambertMaterial({ color: 0x5c5854 });
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(7.4, 7.6, 0.28, 10), stone);
+  deck.position.y = 0.08;
   deck.receiveShadow = true;
-  const postL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.6, 0.28), dark);
-  const postR = postL.clone();
-  postL.position.set(-1.4, 1.5, -3.4);
-  postR.position.set(1.4, 1.5, -3.4);
-  const banner = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.45, 0.08), cloth);
-  banner.position.set(0, 2.7, -3.4);
-  const forge = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1), dark);
-  forge.position.set(-3.4, 0.7, 0.2);
-  const glow = new THREE.PointLight(0xff6a32, 2.2, 7);
-  glow.position.set(-3.4, 1.3, 0.2);
-  const stall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 0.8), paper);
-  stall.position.set(3.3, 0.8, -0.4);
-  const board = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.3, 0.12), paper);
-  board.position.set(0.2, 1.3, -1.6);
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.45, 0.5), dark);
-  chest.position.set(-0.4, 0.5, 2.2);
-  village.add(deck, postL, postR, banner, forge, glow, stall, board, chest);
+  const planks = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.08, 10), wood);
+  planks.position.y = 0.24;
+  planks.receiveShadow = true;
+  const post = (x, z) => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 2.8, 6), dark);
+    p.position.set(x, 1.5, z);
+    p.castShadow = true;
+    return p;
+  };
+  const postL = post(-1.5, -3.6);
+  const postR = post(1.5, -3.6);
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), cloth);
+  banner.position.set(0, 2.55, -3.6);
+  const banner2 = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.28), cloth);
+  banner2.position.set(0, 1.9, -3.6);
+  const forge = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.7, 1.05), dark);
+  forge.position.set(-3.5, 0.55, 0.3);
+  forge.castShadow = true;
+  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.1, 6), dark);
+  chimney.position.set(-3.9, 1.35, 0.15);
+  const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 0.22), new THREE.MeshLambertMaterial({ color: 0x3a3e44 }));
+  anvil.position.set(-2.7, 0.4, 0.7);
+  const glow = new THREE.PointLight(0xff6a32, 2.4, 8, 2);
+  glow.position.set(-3.5, 1.15, 0.35);
+  const coals = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff5a28 }));
+  coals.position.set(-3.5, 0.95, 0.35);
+  const stall = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 0.7), wood);
+  stall.position.set(3.4, 0.65, -0.3);
+  const awning = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.1), cloth);
+  awning.position.set(3.4, 1.45, -0.15);
+  awning.rotation.x = 0.5;
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.22, 8), dark);
+  pot.position.set(3.15, 1.15, -0.25);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.35, 0.08), paper);
+  board.position.set(0.15, 1.25, -1.7);
+  const boardPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.2, 5), dark);
+  boardPost.position.set(0.15, 0.7, -1.7);
+  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.42, 0.5), dark);
+  chest.position.set(-0.5, 0.48, 2.15);
+  chest.castShadow = true;
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.54), wood);
+  lid.position.set(-0.5, 0.72, 2.15);
+  const lantern = (x, z) => {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.6, 5), dark);
+    pole.position.y = 0.9;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc56a }));
+    bulb.position.y = 1.75;
+    const light = new THREE.PointLight(0xffb45a, 0.6, 5, 2);
+    light.position.y = 1.75;
+    g.add(pole, bulb, light);
+    g.position.set(x, 0.2, z);
+    return g;
+  };
+  village.add(
+    deck, planks, postL, postR, banner, banner2, forge, chimney, anvil, glow, coals,
+    stall, awning, pot, board, boardPost, chest, lid, lantern(-4.2, -2.2), lantern(4.2, -2.4),
+  );
 }

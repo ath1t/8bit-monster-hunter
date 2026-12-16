@@ -91,8 +91,8 @@ Current weight (no server build, so this is what ships):
 
 | | |
 | --- | --- |
-| `assets/models/` | about 1.1 MB (11 GLBs) |
-| `assets/ui/` | about 2.7 MB |
+| `assets/models/` | about 1.7 MB (11 GLBs) |
+| `assets/ui/` | about 2.8 MB |
 | `assets/icons/` | about 0.5 MB |
 | `vendor/` (Three.js r160 + GLTFLoader + SkeletonUtils) | about 1.4 MB |
 
