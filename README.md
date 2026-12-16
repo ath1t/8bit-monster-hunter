@@ -14,8 +14,8 @@ The shape of the hunt (village hub, timed quest, three-faint limit, part
 breaks, a sleeping capture, a mountable beast) is a genre reference only.
 Not affiliated with any existing franchise.
 
-The live Worker serves the `main` branch. This game goes live there when
-the branch is merged.
+The live Worker serves the `main` branch. The live site serves `main` and
+is live now.
 
 ## How to play
 
