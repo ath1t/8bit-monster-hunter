@@ -33,7 +33,7 @@ const TYPES = {
   ttf: "font/ttf",
 };
 
-function mimeFor(pathname) {
+export function mimeFor(pathname) {
   const name = pathname.split("/").pop() || "";
   const dot = name.lastIndexOf(".");
   if (dot < 0) return null;
@@ -77,7 +77,11 @@ export default {
 
     const type = mimeFor(decoded) || upstream.headers.get("Content-Type") || "application/octet-stream";
     headers.set("Content-Type", type);
-    headers.set("Cache-Control", "public, max-age=300");
+    // The app shell and the service worker must revalidate so a new hunt
+    // reaches phones without waiting out the asset cache. Everything else
+    // can sit for a few minutes; the service worker versions its own cache.
+    const fresh = decoded === "/sw.js" || decoded === "/index.html" || decoded.endsWith(".webmanifest");
+    headers.set("Cache-Control", fresh ? "no-cache" : "public, max-age=300");
     const etag = upstream.headers.get("ETag");
     if (etag) headers.set("ETag", etag);
     const lm = upstream.headers.get("Last-Modified");
