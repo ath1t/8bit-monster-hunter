@@ -26,11 +26,20 @@ function sleep(ms, signal) {
       reject(Object.assign(new Error('Aborted'), { code: 'ABORTED' }));
       return;
     }
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener('abort', () => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
       clearTimeout(t);
       reject(Object.assign(new Error('Aborted'), { code: 'ABORTED' }));
-    }, { once: true });
+    };
+    const t = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
 
@@ -51,6 +60,21 @@ function httpError(data, status, fallback) {
   return err;
 }
 
+function pollTimeoutError(requestId, pollTimeoutMs, body = null) {
+  return Object.assign(
+    new Error(`NVIDIA poll timed out after ${pollTimeoutMs}ms (req ${requestId})`),
+    { code: 'POLL_TIMEOUT', status: 202, body },
+  );
+}
+
+/** Combine caller abort with a hard deadline so stalled fetches cannot outlive the poll budget. */
+function deadlineSignal(signal, deadlineMs) {
+  const remaining = Math.max(1, deadlineMs - Date.now());
+  const timeout = AbortSignal.timeout(remaining);
+  if (!signal) return timeout;
+  return AbortSignal.any([signal, timeout]);
+}
+
 /**
  * Poll NVCF until the invocation completes (200) or times out.
  * @param {string} requestId
@@ -69,25 +93,34 @@ export async function pollNvcfStatus(requestId, apiKey, {
   const deadline = Date.now() + pollTimeoutMs;
 
   while (true) {
-    await sleep(pollIntervalMs, signal);
-    const res = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        Accept: 'application/json',
-      },
-      signal,
-    });
+    if (Date.now() >= deadline) throw pollTimeoutError(requestId, pollTimeoutMs);
+
+    const waitMs = Math.min(pollIntervalMs, Math.max(0, deadline - Date.now()));
+    await sleep(waitMs, signal);
+    if (Date.now() >= deadline) throw pollTimeoutError(requestId, pollTimeoutMs);
+
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: 'application/json',
+        },
+        signal: deadlineSignal(signal, deadline),
+      });
+    } catch (err) {
+      if (err?.name === 'TimeoutError' || err?.code === 23 /* ABORT_ERR from timeout */) {
+        throw pollTimeoutError(requestId, pollTimeoutMs);
+      }
+      throw err;
+    }
+
     const text = await res.text();
     const data = parseJsonBody(text);
 
     if (res.status === 202) {
-      if (Date.now() >= deadline) {
-        throw Object.assign(
-          new Error(`NVIDIA poll timed out after ${pollTimeoutMs}ms (req ${requestId})`),
-          { code: 'POLL_TIMEOUT', status: 202, body: data },
-        );
-      }
+      if (Date.now() >= deadline) throw pollTimeoutError(requestId, pollTimeoutMs, data);
       continue;
     }
 
